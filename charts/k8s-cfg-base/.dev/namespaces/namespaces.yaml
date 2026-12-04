@@ -1,0 +1,10 @@
+namespaces:
+  namespaces1:
+    labels:
+      netpol/tier: frontend
+  namespaces2:
+    labels:
+      netpol/tier: backend
+    annotations:
+      description: namespace de teste
+  namespaces3: {}

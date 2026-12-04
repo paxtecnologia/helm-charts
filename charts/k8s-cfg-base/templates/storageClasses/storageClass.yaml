@@ -1,0 +1,32 @@
+{{- /*
+StorageClasses do cluster, uma por chave de .Values.storageClasses.
+Os parametros dependem do provisioner (ex.: EBS CSI:
+https://github.com/kubernetes-sigs/aws-ebs-csi-driver/blob/master/docs/parameters.md)
+*/ -}}
+{{- range $name, $sc := .Values.storageClasses }}
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ $name }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+  {{- if $sc.isDefault }}
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+  {{- end }}
+provisioner: {{ required (printf "storageClasses.%s.provisioner is required" $name) $sc.provisioner }}
+{{- with $sc.parameters }}
+parameters:
+  {{- range $k, $v := . }}
+  {{ $k }}: {{ $v | toString | quote }}
+  {{- end }}
+{{- end }}
+reclaimPolicy: {{ $sc.reclaimPolicy | default "Delete" }}
+volumeBindingMode: {{ $sc.volumeBindingMode | default "WaitForFirstConsumer" }}
+allowVolumeExpansion: {{ $sc.allowVolumeExpansion | default false }}
+{{- with $sc.mountOptions }}
+mountOptions:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}

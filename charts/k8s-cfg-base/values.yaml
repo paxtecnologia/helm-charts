@@ -1,3 +1,12 @@
+namespaces: {}
+  # Toda namespace sai com helm.sh/resource-policy: keep:
+  # helm uninstall (ou remover do values) NAO apaga a namespace.
+  # NOME_DA_NAMESPACE:
+  #   labels:
+  #     KEY: VALUE
+  #   annotations:
+  #     KEY: VALUE
+
 secrets:
   opaque: {}
     # NOME_DA_SECRET:
@@ -20,6 +29,17 @@ configMaps:
     #     - NOME_DA_NAMESPACE
     #   data:
     #     KEY: VALUE
+
+storageClasses: {}
+  # NOME_DA_STORAGECLASS:
+  #   provisioner: ebs.csi.aws.com  # obrigatorio
+  #   parameters:                   # dependem do provisioner (valores viram string)
+  #     KEY: VALUE
+  #   reclaimPolicy: Delete|Retain                            # default Delete
+  #   volumeBindingMode: WaitForFirstConsumer|Immediate       # default WaitForFirstConsumer
+  #   allowVolumeExpansion: true|false                        # default false
+  #   mountOptions: []
+  #   isDefault: true|false                                   # default false
 
 pvs: {}
   # NOME_DO_PV # PV puro

@@ -1,0 +1,19 @@
+storageClasses:
+  gp3:
+    provisioner: ebs.csi.aws.com
+    parameters:
+      type: gp3
+      csi.storage.k8s.io/fstype: ext4
+      encrypted: true
+    reclaimPolicy: Delete
+    volumeBindingMode: WaitForFirstConsumer
+    allowVolumeExpansion: true
+    isDefault: false
+  nfs-default:
+    provisioner: nfs.csi.k8s.io
+    parameters:
+      server: 10.0.0.1
+      share: /export
+    mountOptions:
+      - nfsvers=4.1
+    isDefault: true
