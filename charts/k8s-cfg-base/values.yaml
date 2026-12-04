@@ -93,3 +93,27 @@ calicoPolicy:
     #   podSelector: {}
     #   namespaceSelectorLabel:
     #     label: value
+
+  # Calico projectcalico.org/v3 policies (separate from the older policies model above).
+  v3:
+    # Calico policies with the spec as is (projectcalico.org/v3), one per item. Any rule: this is the cluster
+    # configuration chart. Examples in .dev/calicoPolicy.
+    policyList: []
+      # - name: deny-app-policy
+      #   global: true             # GlobalNetworkPolicy (no namespace)
+      #   staged: false            # true: StagedGlobalNetworkPolicy / StagedNetworkPolicy (report only)
+      #   spec:
+      #     namespaceSelector: kubernetes.io/metadata.name not in {"kube-system"}
+      #     types: [Ingress, Egress]
+      # - name: allow-from-gateway
+      #   namespace: my-app        # optional: default is the release namespace
+      #   spec:
+      #     selector: app == "web"
+      #     types: [Ingress]
+      #     ingress:
+      #       - action: Allow
+      #         protocol: TCP
+      #         source:
+      #           namespaceSelector: kubernetes.io/metadata.name == "gateway"
+      #         destination:
+      #           ports: [8080]

@@ -1,0 +1,36 @@
+calicoPolicy:
+  v3:
+    policyList:
+      - name: deny-app-policy
+        global: true
+        spec:
+          namespaceSelector: kubernetes.io/metadata.name not in {"kube-system", "kube-public", "calico-system", "tigera-operator", "istio-system"}
+          types: [Ingress, Egress]
+          egress:
+            - action: Allow
+              protocol: UDP
+              destination:
+                selector: k8s-app == "kube-dns"
+                ports: [53]
+      - name: staged-example
+        global: true
+        staged: true
+        spec:
+          namespaceSelector: all()
+          types: [Egress]
+      - name: allow-from-gateway
+        namespace: my-app
+        spec:
+          selector: app == "web"
+          types: [Ingress]
+          ingress:
+            - action: Allow
+              protocol: TCP
+              source:
+                namespaceSelector: kubernetes.io/metadata.name == "gateway"
+              destination:
+                ports: [8080]
+      - name: in-release-namespace
+        spec:
+          selector: all()
+          types: [Ingress]
