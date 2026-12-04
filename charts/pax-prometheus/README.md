@@ -12,6 +12,7 @@ As regras são **fixas** (`templates/networkPolicies`): cada uma seleciona só p
 | Policy | Pods | Fluxo |
 |---|---|---|
 | `<fullname>-kube-api` | todos do namespace | saída → API do Kubernetes (Service `default/kubernetes`) |
+| `<fullname>-hooks-kube-api` | todos do namespace | igual à `kube-api`, mas como hook do Helm (0.8.1): existe só enquanto os hooks rodam (o Job `admission-create` roda antes dos recursos do release) e é apagada quando eles terminam |
 | `<fullname>-internal` | todos do namespace | entrada e saída entre os pods do namespace |
 | `<fullname>-prometheus-scrape` | Prometheus | saída → qualquer pod do cluster; nós (`clusterNets`) nas portas 10250 (kubelet) e 10249 (kube-proxy) |
 | `<fullname>-operator-webhook` | operator | entrada ← control plane (`clusterNets`), 10250 |

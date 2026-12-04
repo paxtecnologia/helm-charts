@@ -28,6 +28,29 @@ spec:
           name: kubernetes
           namespace: default
 ---
+# Same as kube-api, as a Helm hook: the admission-create Job (pre-install/pre-upgrade hook) runs before the regular
+# resources of the release exist, so it would not reach the API on a first install / first deploy with the rules on.
+# Created before the hooks of each phase (weight -10, Jobs have 0) and deleted when they succeed: nothing stays out
+# of the release; the permanent rule is kube-api.
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "hooks-kube-api") | nindent 2 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade,post-install,post-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  selector: all()
+  types: [Egress]
+  egress:
+    - action: Allow
+      protocol: TCP
+      destination:
+        services:
+          name: kubernetes
+          namespace: default
+---
 # Traffic between the pods of the namespace (Grafana -> Prometheus/Alertmanager, adapter -> Prometheus,
 # Prometheus -> Alertmanager/kube-state-metrics/operator/node-exporter, Alertmanager mesh).
 apiVersion: projectcalico.org/v3
