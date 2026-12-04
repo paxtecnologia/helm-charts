@@ -167,6 +167,23 @@ spec:
       destination:
         ports: [3000]
 {{- end }}
+---
+# Namespaces with the label calico.policy/<service>.<namespace>: allow-ingress -> Prometheus (9090): consumers of
+# the metrics (e.g. Kiali). Only the Prometheus pods and only 9090; the label goes on the consumer namespace.
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "prometheus-ingress") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/name == "prometheus"
+  types: [Ingress]
+  ingress:
+    - action: Allow
+      protocol: TCP
+      source:
+        namespaceSelector: {{ printf "%s == \"allow-ingress\"" (include "pax-prometheus.networkPolicy.prometheusAccessLabel" $root) | quote }}
+      destination:
+        ports: [9090]
 {{- with .alertmanagerEgress }}
 {{- if and .nets .ports }}
 ---

@@ -43,6 +43,20 @@ applications or namespaces.
 {{- printf "kubernetes.io/metadata.name in {%s}" (join ", " $names) }}
 {{- end }}
 
+{{/*
+Namespace label that opens the Prometheus (9090) to a namespace: calico.policy/<service>.<namespace>: allow-ingress.
+<service> is the Service of the Prometheus (same helper as kube-prometheus-stack: <fullname truncated to 26>-prometheus),
+<namespace> is the release namespace. The part after "/" is limited to 63 characters by Kubernetes.
+*/}}
+{{- define "pax-prometheus.networkPolicy.prometheusAccessLabel" -}}
+{{- $ctx := dict "Values" .Values.kubePrometheusStack "Chart" (dict "Name" "kube-prometheus-stack") "Release" .Release }}
+{{- $name := printf "%s-prometheus.%s" (include "kube-prometheus-stack.fullname" $ctx) .Release.Namespace }}
+{{- if gt (len $name) 63 }}
+{{- fail (printf "networkPolicy: namespace label calico.policy/%s is longer than 63 characters after the \"/\"; use a shorter release or namespace name" $name) }}
+{{- end }}
+{{- printf "calico.policy/%s" $name }}
+{{- end }}
+
 {{/* Common metadata of every policy. */}}
 {{- define "pax-prometheus.networkPolicy.metadata" -}}
 {{- $root := index . 0 }}
