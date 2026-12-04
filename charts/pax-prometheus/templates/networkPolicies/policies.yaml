@@ -1,0 +1,190 @@
+{{- /*
+Network policies of the components of pax-prometheus, for clusters with a Calico default deny.
+Docs of the resource: https://docs.tigera.io/calico/latest/reference/resources/networkpolicy
+Each policy selects only pods of this chart, in the release namespace. DNS and other cluster-wide flows are
+the job of the cluster default deny / cluster-wide rules, not of this chart.
+*/ -}}
+{{- with .Values.networkPolicy }}
+{{- if .enabled }}
+{{- $root := $ }}
+{{- if not .clusterNets }}
+{{- fail "networkPolicy.clusterNets is required: CIDRs of the nodes and of the EKS control plane ENIs" }}
+{{- end }}
+{{- $clusterNets := include "pax-prometheus.networkPolicy.nets" (list "clusterNets" .clusterNets) }}
+# Every pod of the namespace -> Kubernetes API (Service default/kubernetes, followed by Calico).
+# Operator, Prometheus (service discovery), kube-state-metrics, metrics-server, prometheus-adapter, Grafana sidecars.
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "kube-api") | nindent 2 }}
+spec:
+  selector: all()
+  types: [Egress]
+  egress:
+    - action: Allow
+      protocol: TCP
+      destination:
+        services:
+          name: kubernetes
+          namespace: default
+---
+# Traffic between the pods of the namespace (Grafana -> Prometheus/Alertmanager, adapter -> Prometheus,
+# Prometheus -> Alertmanager/kube-state-metrics/operator/node-exporter, Alertmanager mesh).
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "internal") | nindent 2 }}
+spec:
+  selector: all()
+  types: [Ingress, Egress]
+  ingress:
+    - action: Allow
+      source:
+        selector: all()
+  egress:
+    - action: Allow
+      destination:
+        selector: all()
+---
+# Prometheus scrapes: any pod of the cluster (any port), and on the nodes the kubelet (10250) and kube-proxy (10249).
+# The namespaces of the targets must accept this ingress (cluster-wide rule, not in this chart).
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "prometheus-scrape") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/name == "prometheus"
+  types: [Egress]
+  egress:
+    - action: Allow
+      protocol: TCP
+      destination:
+        namespaceSelector: all()
+    - action: Allow
+      protocol: TCP
+      destination:
+        nets:
+          {{- $clusterNets | nindent 10 }}
+        ports: [10250, 10249]
+---
+# EKS control plane -> Prometheus Operator admission webhook (10250).
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "operator-webhook") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/component == "prometheus-operator"
+  types: [Ingress]
+  ingress:
+    - action: Allow
+      protocol: TCP
+      source:
+        nets:
+          {{- $clusterNets | nindent 10 }}
+      destination:
+        ports: [10250]
+---
+# EKS control plane -> prometheus-adapter (API custom.metrics.k8s.io, 6443).
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "prometheus-adapter") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/name == "prometheus-adapter"
+  types: [Ingress]
+  ingress:
+    - action: Allow
+      protocol: TCP
+      source:
+        nets:
+          {{- $clusterNets | nindent 10 }}
+      destination:
+        ports: [6443]
+{{- if $root.Values.metricsServer.enabled }}
+---
+# metrics-server -> kubelet of the nodes (10250); EKS control plane -> metrics-server (API metrics.k8s.io, 10250).
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "metrics-server") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/name == "metrics-server"
+  types: [Ingress, Egress]
+  ingress:
+    - action: Allow
+      protocol: TCP
+      source:
+        nets:
+          {{- $clusterNets | nindent 10 }}
+      destination:
+        ports: [10250]
+  egress:
+    - action: Allow
+      protocol: TCP
+      destination:
+        nets:
+          {{- $clusterNets | nindent 10 }}
+        ports: [10250]
+{{- end }}
+{{- if .grafanaIngressFrom }}
+---
+# Namespaces allowed to reach Grafana (3000), e.g. the namespace of the ingress gateway.
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "grafana-ingress") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/name == "grafana"
+  types: [Ingress]
+  ingress:
+    - action: Allow
+      protocol: TCP
+      source:
+        namespaceSelector: {{ include "pax-prometheus.networkPolicy.namespaces" .grafanaIngressFrom | quote }}
+      destination:
+        ports: [3000]
+{{- end }}
+{{- with .alertmanagerEgress }}
+{{- if and .nets .ports }}
+---
+# Alertmanager -> receivers of the alerts (e-mail, chat, webhooks), outside the cluster.
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "alertmanager-egress") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/name == "alertmanager"
+  types: [Egress]
+  egress:
+    - action: Allow
+      protocol: TCP
+      destination:
+        nets:
+          {{- include "pax-prometheus.networkPolicy.nets" (list "alertmanagerEgress.nets" .nets) | nindent 10 }}
+        ports:
+          {{- include "pax-prometheus.networkPolicy.ports" (list "alertmanagerEgress.ports" .ports) | nindent 10 }}
+{{- end }}
+{{- end }}
+{{- with .grafanaEgress }}
+{{- if and .nets .ports }}
+---
+# Grafana -> outside the cluster (plugin downloads from grafana.com, external data sources).
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "grafana-egress") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/name == "grafana"
+  types: [Egress]
+  egress:
+    - action: Allow
+      protocol: TCP
+      destination:
+        nets:
+          {{- include "pax-prometheus.networkPolicy.nets" (list "grafanaEgress.nets" .nets) | nindent 10 }}
+        ports:
+          {{- include "pax-prometheus.networkPolicy.ports" (list "grafanaEgress.ports" .ports) | nindent 10 }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

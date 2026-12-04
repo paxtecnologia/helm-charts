@@ -310,3 +310,23 @@ prometheus-adapter:
 custom:
   dashboardsExtra:
     enabled: true
+
+# Network policies of the components (Calico projectcalico.org/v3 NetworkPolicy), for clusters with a Calico
+# default deny. Off by default. The rules are fixed in templates/networkPolicies: they only select pods of this
+# chart, in the release namespace, with fixed ports. Here only what differs between EKS installations.
+networkPolicy:
+  enabled: false
+  # Required when enabled: CIDRs where the nodes and the EKS control plane ENIs live (the cluster subnets).
+  # Used for: metrics-server -> kubelet, control plane -> metrics-server/prometheus-adapter/operator webhook,
+  # Prometheus -> kubelet/kube-proxy.
+  clusterNets: []
+  # Namespaces allowed to reach Grafana (port 3000), e.g. the namespace of the ingress gateway.
+  grafanaIngressFrom: []
+  # Alertmanager -> receivers outside the cluster (both lists needed, TCP).
+  alertmanagerEgress:
+    nets: []      # e.g. ["0.0.0.0/0"]
+    ports: []     # e.g. [443, 587]
+  # Grafana -> outside the cluster (plugins from grafana.com, external data sources; both lists needed, TCP).
+  grafanaEgress:
+    nets: []
+    ports: []

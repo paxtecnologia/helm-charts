@@ -1,0 +1,10 @@
+networkPolicy:
+  enabled: true
+  clusterNets: [172.26.32.0/19, 172.26.64.0/19, 172.26.96.0/19]
+  grafanaIngressFrom: [l1-gw-istio]
+  alertmanagerEgress:
+    nets: [0.0.0.0/0]
+    ports: [443, 587]
+  grafanaEgress:
+    nets: [0.0.0.0/0]
+    ports: [443]
