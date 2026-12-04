@@ -131,3 +131,22 @@ Create Service port
 {{- define "ms-generic.common.namespace" -}}
 {{- template "common.names.namespace" $ -}}
 {{- end }}
+{{/*
+API of the Calico NetworkPolicy (calicoPolicy.*).
+- calicoPolicy.apiVersion set: that one.
+- crd.projectcalico.org/v1 served by the cluster (older Calico, the existing EKS clusters): crd.projectcalico.org/v1,
+  exactly as before, so an upgrade never changes the group of a policy that already exists.
+- otherwise projectcalico.org/v3 (Calico with native v3 CRDs, e.g. 3.33 on fiorde-general).
+Without a cluster (helm template without --kube-context/--api-versions) it falls back to crd.projectcalico.org/v1.
+*/}}
+{{- define "ms-generic.calico.apiVersion" -}}
+{{- if .Values.calicoPolicy.apiVersion -}}
+{{- .Values.calicoPolicy.apiVersion -}}
+{{- else if .Capabilities.APIVersions.Has "crd.projectcalico.org/v1/NetworkPolicy" -}}
+crd.projectcalico.org/v1
+{{- else if .Capabilities.APIVersions.Has "projectcalico.org/v3/NetworkPolicy" -}}
+projectcalico.org/v3
+{{- else -}}
+crd.projectcalico.org/v1
+{{- end -}}
+{{- end -}}

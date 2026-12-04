@@ -1,6 +1,7 @@
 {{- if .Values.calicoPolicy.egress.enabled }}
+{{- $apiVersion := include "ms-generic.calico.apiVersion" . }}
 ---
-apiVersion: crd.projectcalico.org/v1
+apiVersion: {{ $apiVersion }}
 kind: NetworkPolicy
 metadata:
   name: allow-egress-{{ template "common.names.name" . }}
@@ -11,6 +12,13 @@ spec:
     - Egress
   egress:
     - action: Allow
+      {{- if eq $apiVersion "crd.projectcalico.org/v1" }}
+      {{- /* Kept as it always was on the existing clusters (compatibility). In an egress rule "source" is the pod
+      itself, so this rule does not select destination namespaces; the v3 form below does. */}}
       source:
+      {{- else }}
+      # Destination namespaces labeled calico.policy/<name>.<namespace>: allow-egress.
+      destination:
+      {{- end }}
         namespaceSelector: {{ printf "\"calico.policy/%s.%s == 'allow-egress'\"" (include "common.names.name" .) (include "common.names.namespace" .) }}
 {{- end }}

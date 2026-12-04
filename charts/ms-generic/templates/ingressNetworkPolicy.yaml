@@ -1,6 +1,6 @@
 {{- if .Values.calicoPolicy.ingress.enabled }}
 ---
-apiVersion: crd.projectcalico.org/v1
+apiVersion: {{ include "ms-generic.calico.apiVersion" . }}
 kind: NetworkPolicy
 metadata:
   name: allow-ingress-{{ template "common.names.name" . }}

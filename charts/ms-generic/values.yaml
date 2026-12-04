@@ -222,9 +222,12 @@ ingress:
   #           - chart-example-alb.local
 
 httpRoute:
+  # Single route (original form): enabled + parentRefs/hostnames/rules below.
   enabled: false
   appendNamespace: false
   annotations: {}
+  # Annotations added to every HTTPRoute (single route and items); the per-route annotations win.
+  commonAnnotations: {}
   # parentRefs:
   #   - name: gateway-name
   #     namespace: istio-system
@@ -234,11 +237,16 @@ httpRoute:
   # rules:
   #   - matches:
   #       - path:
-  #           type: PathPrefix
-  #           value: /
-  #     backendRefs:
-  #     - name: service-name
-  #       port: 80
+  #           type: PathPrefix        # default PathPrefix
+  #           value: /                # default /
+  #         # any other Gateway API match field goes as is:
+  #         headers:
+  #           - name: x-version
+  #             value: v2
+  #         method: GET
+  #     # backendRefs are always the Service of this chart (ms-generic.names.service.name / port).
+  #     timeouts:
+  #       request: 30s
   #     filters:
   #       - type: CORS
   #         cors:
@@ -250,6 +258,32 @@ httpRoute:
   #             - POST
   #           allowHeaders:
   #             - Content-Type
+  #
+  # Several routes (e.g. one per gateway class), one HTTPRoute per item, like ingress.items. Name:
+  # <fullname>[-<namespace>]-<nameSuffix>, nameSuffix defaults to parentRefs[0].name; nameOverride replaces it.
+  items: []
+  # items:
+  #   - parentRefs:
+  #       - name: general
+  #         namespace: l1-gw-istio
+  #     hostnames:
+  #       - app.example.com
+  #     annotations: {}
+  #     rules:
+  #       - matches:
+  #           - path:
+  #               value: /
+  #   - nameSuffix: infra
+  #     nameOverride: custom-route-name
+  #     parentRefs:
+  #       - name: infra
+  #         namespace: l1-gw-istio
+  #     hostnames:
+  #       - app.infra.example.com
+  #     rules:
+  #       - matches:
+  #           - path:
+  #               value: /admin
 
 resources:
   {}
@@ -300,7 +334,13 @@ affinity: {}
 commonLabels: {}
 
 calicoPolicy:
+  # API of the Calico NetworkPolicy. Empty: crd.projectcalico.org/v1 when the cluster serves it (existing clusters),
+  # otherwise projectcalico.org/v3 (Calico with native v3 CRDs, e.g. fiorde-general). Set it to force one.
+  apiVersion: ""
+  # Ingress from namespaces labeled calico.policy/<name>.<namespace>: allow-ingress.
   ingress:
     enabled: false
+  # Egress to namespaces labeled calico.policy/<name>.<namespace>: allow-egress (projectcalico.org/v3; the
+  # crd.projectcalico.org/v1 form is kept as before).
   egress:
     enabled: false
