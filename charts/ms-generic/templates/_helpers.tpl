@@ -91,15 +91,44 @@ Create ConfigMap injectFile name
 Create secretProviderClass name
 */}}
 {{- define "ms-generic.names.secretProviderClass.name" -}}
-{{- printf "%s-%s" (include "common.names.fullname" .context) .provider -}}
+{{- include "common.names.fullname" . -}}
 {{- end }}
 
 
 {{/*
-Create secretProviderClass secretName name
+File name of a secretProviderClass object in the CSI volume: objectAlias, otherwise objectName
+(the provider replaces "/" with "_" in the file name; set objectAlias when objectName has "/" or is an ARN)
 */}}
-{{- define "ms-generic.names.secretProviderClass.secretName.name" -}}
-{{- printf "%s-secpro-%s" (include "common.names.fullname" .context) .provider -}}
+{{- define "ms-generic.secretProviderClass.fileName" -}}
+{{- default (.objectName | replace "/" "_") .objectAlias -}}
+{{- end }}
+
+
+{{/*
+Kubernetes Secret synced by the CSI driver from the secretProviderClass (only for the env entries)
+*/}}
+{{- define "ms-generic.names.secretProviderClass.secretName" -}}
+{{- printf "%s-spc" (include "common.names.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+
+
+{{/*
+secretProviderClass entries with "env" (objects and their jmesPath entries), as a YAML list of
+{env: <variable name>, file: <file name in the CSI volume>}
+*/}}
+{{- define "ms-generic.secretProviderClass.envList" -}}
+{{- $list := list }}
+{{- range .Values.secretProviderClass.objects }}
+{{- if .env }}
+{{- $list = append $list (dict "env" .env "file" (include "ms-generic.secretProviderClass.fileName" .)) }}
+{{- end }}
+{{- range .jmesPath }}
+{{- if .env }}
+{{- $list = append $list (dict "env" .env "file" .objectAlias) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- toYaml $list }}
 {{- end }}
 
 
@@ -136,7 +165,7 @@ API of the Calico NetworkPolicy (calicoPolicy.*).
 - calicoPolicy.apiVersion set: that one.
 - crd.projectcalico.org/v1 served by the cluster (older Calico, the existing EKS clusters): crd.projectcalico.org/v1,
   exactly as before, so an upgrade never changes the group of a policy that already exists.
-- otherwise projectcalico.org/v3 (Calico with native v3 CRDs, e.g. 3.33 on fiorde-general).
+- otherwise projectcalico.org/v3 (Calico with native v3 CRDs, e.g. Calico 3.33).
 Without a cluster (helm template without --kube-context/--api-versions) it falls back to crd.projectcalico.org/v1.
 */}}
 {{- define "ms-generic.calico.apiVersion" -}}
