@@ -1,3 +1,4 @@
+{{- include "workload-generic.useReleaseName" . }}
 {{- /* Fail instead of silently ignoring what does not exist for the kind chosen */}}
 {{- if not (has .Values.kind (list "Deployment" "CronJob")) }}
 {{- fail (printf "kind must be Deployment or CronJob, got %q" .Values.kind) }}

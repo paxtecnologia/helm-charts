@@ -23,16 +23,17 @@ container:
   args: ["echo run"]
 ```
 
+## Nomes
+
+Os nomes vêm do **release**, não do chart: com o release `edi-x`, o Deployment/CronJob, o Service, a ServiceAccount, o `SecretProviderClass` etc. se chamam `edi-x`, e os labels `app.kubernetes.io/name` e `app` (Kiali) também são `edi-x`. `nameOverride` troca o nome base (recursos `<release>-<nameOverride>`, a não ser que o release já contenha o nome) e `fullnameOverride` troca o nome dos recursos inteiro.
+
 ## Migrar do `ms-generic`
 
-Os values são os mesmos (`kind` padrão é `Deployment`). O que muda é o nome do chart, que entra no nome dos recursos (`<release>-<chart>`) e no label `app.kubernetes.io/name`, usado no seletor do Deployment (imutável):
-
-- **Com `nameOverride: ms-generic`** (recomendado para migrar um app que já existe): nomes, seletor e labels continuam iguais. O Deployment é atualizado no lugar e o Service, as rotas e o ServiceMonitor continuam apontando para o mesmo nome.
-- **Sem `nameOverride`:** todos os recursos ganham nome novo (`<release>-workload-generic`). O Helm cria os novos e apaga os antigos no mesmo deploy, então o que referencia o Service pelo nome (rotas, outros apps) precisa mudar junto.
+Os values são os mesmos (`kind` padrão é `Deployment`). No `ms-generic` os recursos se chamavam `<release>-ms-generic`, com o label `app.kubernetes.io/name: ms-generic` no seletor do Deployment (imutável). Para migrar um app que já existe sem mudar nada, use **`nameOverride: ms-generic`**: nomes, seletor e labels continuam iguais e o Deployment é atualizado no lugar. Sem ele, os recursos passam a se chamar `<release>`: o Helm cria os novos e apaga os antigos no mesmo deploy, e o que referencia o Service pelo nome (rotas, outros apps) precisa mudar junto.
 
 ## Migrar do `cron-job`
 
-`kind: CronJob` e o agendamento vai para o bloco `cronJob`:
+`kind: CronJob` e o agendamento vai para o bloco `cronJob`. Para manter o nome `<release>-cronjob-generic` do CronJob, use `nameOverride: cronjob-generic`.
 
 | `cron-job` | `workload-generic` |
 |---|---|

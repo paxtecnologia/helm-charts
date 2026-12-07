@@ -1,3 +1,4 @@
+{{- include "workload-generic.useReleaseName" . }}
 {{- if eq .Values.kind "Deployment" }}
 {{- if .Values.serviceMonitor.enabled -}}
 apiVersion: monitoring.coreos.com/v1

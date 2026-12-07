@@ -1,3 +1,4 @@
+{{- include "workload-generic.useReleaseName" . }}
 {{- if .Values.configMap.injectFile.enabled }}
 {{- range $key, $value := .Values.configMap.injectFile.itens }}
 ---

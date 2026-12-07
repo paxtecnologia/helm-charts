@@ -98,6 +98,8 @@ serviceMonitor:
 imagePullSecrets:
   []
   # - name: regcred
+# Names come from the release (<release>, labels app.kubernetes.io/name and app = <release>). nameOverride: other
+# base name (resources <release>-<nameOverride>); fullnameOverride: the whole resource name.
 nameOverride: ""
 fullnameOverride: ""
 
