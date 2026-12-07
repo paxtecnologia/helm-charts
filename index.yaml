@@ -3,6 +3,23 @@ entries:
   cronjob-generic:
   - apiVersion: v2
     appVersion: 0.1.5
+    created: "2026-12-07T17:23:57.927241088Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      tags:
+      - bitnami-common
+      version: 2.*
+    deprecated: true
+    description: A Helm chart for Kubernetes
+    digest: 89158dd0ec5c8ca142128c9d2741d5d36cc226f60105025f87c1cb5505cf211c
+    name: cronjob-generic
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/cronjob-generic-0.1.13/cronjob-generic-0.1.13.tgz
+    version: 0.1.13
+  - apiVersion: v2
+    appVersion: 0.1.5
     created: "2026-08-28T16:04:40.057074518Z"
     dependencies:
     - name: common
@@ -163,6 +180,20 @@ entries:
     - https://github.com/paxtecnologia/helm-charts/releases/download/k8s-cfg-base-1.0.23/k8s-cfg-base-1.0.23.tgz
     version: 1.0.23
   ms-generic:
+  - apiVersion: v2
+    created: "2026-12-07T17:23:58.234760962Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      version: 2.*
+    deprecated: true
+    description: A Helm chart for Kubernetes
+    digest: f0a656742700f7eb924493c173412d4db3bb14c1a70d38b6bb8b59b5520caa66
+    name: ms-generic
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/ms-generic-1.5.1/ms-generic-1.5.1.tgz
+    version: 1.5.1
   - apiVersion: v2
     created: "2026-12-07T17:19:45.588149538Z"
     dependencies:
@@ -1251,4 +1282,19 @@ entries:
     urls:
     - https://github.com/paxtecnologia/helm-charts/releases/download/stk-fluent-bit-loki-s3-0.1.40/stk-fluent-bit-loki-s3-0.1.40.tgz
     version: 0.1.40
-generated: "2026-12-07T17:19:45.588268733Z"
+  workload-generic:
+  - apiVersion: v2
+    created: "2026-12-07T17:23:58.474178713Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      version: 2.*
+    description: Generic workload (Deployment or CronJob) with one pod definition;
+      replaces ms-generic and cron-job
+    digest: 38e166b99eb708166ae62f2d326f50187d3b584c10fd45a0d17827766a3179e2
+    name: workload-generic
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/workload-generic-0.1.0/workload-generic-0.1.0.tgz
+    version: 0.1.0
+generated: "2026-12-07T17:23:58.474362067Z"
