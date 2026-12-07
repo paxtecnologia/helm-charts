@@ -31,3 +31,7 @@ istio:
             protocol: TLS
           - number: 80
             protocol: HTTP
+    # The Sidecar sees only the hosts above (./<host>), istio-system and the services of the cluster.
+    # clusterServices: false   # only the hosts of the release
+    extraHosts:
+      - shared/proxy.example.org

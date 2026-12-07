@@ -1,8 +1,8 @@
 {{- include "workload-generic.useReleaseName" . }}
 {{- if .Values.istio.egress.enabled }}
-{{- /* Egress restricted by DNS name, only for the pods of this release: a Sidecar REGISTRY_ONLY (the pods reach
-       only what is in the Istio registry: the services of the cluster and the ServiceEntry below) and a
-       ServiceEntry with the external hosts of the release. Needs the Istio sidecar in the pods. */}}
+{{- /* Egress restricted by DNS name, only for the pods of this release: a Sidecar REGISTRY_ONLY that sees only the
+       hosts of this release (not the ServiceEntry of other releases of the namespace), istio-system and the
+       services of the cluster (clusterServices), and a ServiceEntry per external host of the release. Needs the Istio sidecar in the pods. */}}
 ---
 apiVersion: networking.istio.io/v1
 kind: Sidecar
@@ -13,6 +13,19 @@ metadata:
 spec:
   workloadSelector:
     labels: {{- include "common.labels.matchLabels" . | nindent 6 }}
+  {{- /* only the hosts of this release: the ServiceEntry of other releases in the same namespace stay out */}}
+  egress:
+    - hosts:
+        {{- range .Values.istio.egress.hosts }}
+        - {{ printf "./%s" .host | quote }}
+        {{- end }}
+        {{- range .Values.istio.egress.extraHosts }}
+        - {{ . | quote }}
+        {{- end }}
+        - "istio-system/*"
+        {{- if .Values.istio.egress.clusterServices }}
+        - {{ printf "*/*.svc.%s" .Values.istio.egress.clusterDomain | quote }}
+        {{- end }}
   outboundTrafficPolicy:
     mode: REGISTRY_ONLY
 {{- range .Values.istio.egress.hosts }}

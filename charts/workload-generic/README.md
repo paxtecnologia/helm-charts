@@ -225,7 +225,8 @@ Com sidecar do Istio, o tráfego sai com o IP do pod, então a mesma regra vale.
 
 O Calico OSS só filtra por IP (`nets`). Para liberar a saída só para alguns hosts, o filtro por nome fica no Istio, **só para os pods do release** (precisa do sidecar do Istio nos pods):
 
-- `Sidecar` `<fullname>` com `workloadSelector` nos pods do release e `outboundTrafficPolicy.mode: REGISTRY_ONLY`: os pods alcançam só o que está no registro do Istio (os serviços do cluster e os hosts abaixo). Os outros releases do namespace não são afetados.
+- `Sidecar` `<fullname>` com `workloadSelector` nos pods do release, `outboundTrafficPolicy.mode: REGISTRY_ONLY` e `egress.hosts` só com o que o release precisa: os próprios hosts (`./<host>`), `istio-system/*` e, com `clusterServices: true` (padrão), os serviços do cluster (`*/*.svc.<clusterDomain>`). Com dois releases no mesmo namespace, cada um alcança só os próprios hosts externos. Os outros releases do namespace não são afetados.
+- `clusterServices: false`: o release sai só para os próprios hosts (e `istio-system`). `clusterDomain` (padrão `cluster.local`) para clusters com outro domínio. `extraHosts`: outros hosts no formato `<namespace>/<host>` (por exemplo, um `ServiceEntry` de outro namespace).
 - um `ServiceEntry` por host, `<fullname>-egress-<host>`, com `location: MESH_EXTERNAL`, `resolution: DNS` (`NONE` para host com `*`) e `exportTo` (padrão `["."]`, o namespace do release).
 - `protocol` padrão `TLS`: filtra pelo SNI, sem abrir o TLS.
 
