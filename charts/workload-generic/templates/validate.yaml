@@ -12,3 +12,12 @@
 {{- fail (printf "kind CronJob: %s (only for kind Deployment)" (join ", " $deploymentOnly)) }}
 {{- end }}
 {{- end }}
+{{- if and (eq .Values.kind "Deployment") (not .Values.service.enabled) }}
+{{- $needService := list }}
+{{- if .Values.serviceMonitor.enabled }}{{- $needService = append $needService "serviceMonitor.enabled" }}{{- end }}
+{{- if .Values.ingress.enabled }}{{- $needService = append $needService "ingress.enabled" }}{{- end }}
+{{- if or .Values.httpRoute.enabled .Values.httpRoute.items }}{{- $needService = append $needService "httpRoute" }}{{- end }}
+{{- if $needService }}
+{{- fail (printf "service.enabled false: %s need the Service (turn them off too)" (join ", " $needService)) }}
+{{- end }}
+{{- end }}

@@ -1,5 +1,5 @@
 {{- include "workload-generic.useReleaseName" . }}
-{{- if eq .Values.kind "Deployment" }}
+{{- if and (eq .Values.kind "Deployment") .Values.service.enabled }}
 apiVersion: v1
 kind: Pod
 metadata:
