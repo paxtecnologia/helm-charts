@@ -1,0 +1,41 @@
+{{- if eq .Values.kind "CronJob" }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ template "common.names.fullname" $ }}
+  namespace: {{ template "common.names.namespace" $ }}
+  labels: {{- include "common.labels.standard" $ | nindent 4 }}
+    {{- include "workload-generic.labels.AppVersion" $ | nindent 4 }}
+    {{- include "workload-generic.labels.kiali" $ | nindent 4 }}
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+    {{- end }}
+  {{- if .Values.commonAnnotations }}
+  annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
+  {{- end }}
+spec:
+  schedule: {{ required "cronJob.schedule is required with kind CronJob" .Values.cronJob.schedule | quote }}
+  {{- with .Values.cronJob.timeZone }}
+  timeZone: {{ . | quote }}
+  {{- end }}
+  concurrencyPolicy: {{ .Values.cronJob.concurrencyPolicy }}
+  suspend: {{ .Values.cronJob.suspend }}
+  {{- if not (kindIs "invalid" .Values.cronJob.startingDeadlineSeconds) }}
+  startingDeadlineSeconds: {{ .Values.cronJob.startingDeadlineSeconds }}
+  {{- end }}
+  successfulJobsHistoryLimit: {{ .Values.cronJob.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.cronJob.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      {{- if not (kindIs "invalid" .Values.cronJob.ttlSecondsAfterFinished) }}
+      ttlSecondsAfterFinished: {{ .Values.cronJob.ttlSecondsAfterFinished }}
+      {{- end }}
+      backoffLimit: {{ .Values.cronJob.backoffLimit }}
+      parallelism: {{ .Values.cronJob.parallelism }}
+      completions: {{ .Values.cronJob.completions }}
+      {{- if not (kindIs "invalid" .Values.cronJob.activeDeadlineSeconds) }}
+      activeDeadlineSeconds: {{ .Values.cronJob.activeDeadlineSeconds }}
+      {{- end }}
+      template:
+        {{- include "workload-generic.podTemplate" . | indent 4 }}
+{{- end }}

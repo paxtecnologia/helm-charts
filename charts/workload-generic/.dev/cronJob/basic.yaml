@@ -1,0 +1,15 @@
+# kind CronJob: the pod is the same as the Deployment's; only the cronJob block is new.
+kind: CronJob
+cronJob:
+  schedule: "*/10 * * * *"
+  timeZone: America/Sao_Paulo
+  concurrencyPolicy: Forbid
+  activeDeadlineSeconds: 600
+container:
+  command: ["/bin/sh", "-c"]
+  args: ["echo run && date"]
+env:
+  enabled: true
+  data:
+    - name: MODE
+      value: batch

@@ -1,0 +1,20 @@
+{{- if eq .Values.kind "Deployment" }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ template "common.names.fullname" $ }}-test-connection"
+  labels:
+    {{- include "workload-generic.labels.AppVersion" $ | nindent 4 }}
+    {{- include "workload-generic.labels.kiali" $ | nindent 4 }}
+    {{- include "common.labels.standard" $ | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ template "common.names.fullname" $ }}:{{ include "workload-generic.names.service.port" $ }}']
+  restartPolicy: Never
+
+{{- end }}

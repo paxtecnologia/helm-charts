@@ -1,0 +1,6 @@
+autoscaling:
+  enabled: true
+  metrics:
+    resources:
+      cpu:
+        utilizationPercentage: 80

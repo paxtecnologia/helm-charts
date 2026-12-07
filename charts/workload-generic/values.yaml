@@ -1,0 +1,392 @@
+# Default values for workload-generic.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# What this chart deploys: Deployment (a service) or CronJob (a scheduled task). The pod (image, env, secrets,
+# volumes, scheduling...) is the same for both. Only for Deployment: Service, ServiceMonitor, Ingress, HTTPRoute,
+# HPA, probes and ports. Only for CronJob: the cronJob block.
+kind: Deployment
+
+# Only with kind CronJob (defaults of the former cron-job chart).
+cronJob:
+  schedule: ""                    # required, e.g. "*/5 * * * *"
+  timeZone: ""                    # e.g. America/Sao_Paulo; empty = time zone of the controller (UTC on EKS)
+  concurrencyPolicy: Replace      # Allow: runs in parallel; Replace: a new run replaces the running one; Forbid: skip while running
+  suspend: false
+  startingDeadlineSeconds: null   # how late a missed run may still start; null = no limit
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  ttlSecondsAfterFinished: 180    # finished Jobs (and their pods) are deleted after this; null = keep (history limits only)
+  backoffLimit: 2
+  parallelism: 1
+  completions: 1
+  activeDeadlineSeconds: 100      # maximum duration of a run; null = no limit
+  restartPolicy: OnFailure        # OnFailure or Never
+
+replicaCount: 1
+
+app:
+  version: 0.0
+
+image:
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  repository: ""
+  name: ""
+  tag: ""
+
+container:
+  name: app
+  port: 80                        # kind Deployment only
+  command: []
+  args: []
+  # args:
+  #   - "--config=/etc/app/config.yaml"
+  #   - "--verbose"
+  extra:
+    ports: []
+
+containers:
+  planList: []
+  volumeMounts:
+    extra:
+      enabled: false
+      data: []
+
+deployment:
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate # Define a estratégia de atualização (RollingUpdate ou Recreate)
+    rollingUpdate:
+      maxSurge: 1 # Número máximo de pods adicionais durante a atualização (se a estratégia for RollingUpdate)
+      maxUnavailable: 0 # Número máximo de pods indisponíveis durante a atualização (se a estratégia for RollingUpdate)
+
+#resources:
+#  limits:
+#    cpu: 100m
+#    memory: 128Mi
+#  requests:
+#    cpu: 100m
+#    memory: 128Mi
+
+probe:
+  path: "/"
+  timeoutSeconds: 10
+  periodSeconds: 10
+  successThreshold: 1
+  failureThreshold: 3
+  initialDelaySeconds: 10
+  startupProbe:
+    enabled: true
+    path: "/"
+    port: http-app
+    timeoutSeconds: 10
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 30
+    initialDelaySeconds: 120
+
+serviceMonitor:
+  enabled: true
+  interval: 1m
+  url: "/"
+  port: http-app
+  scheme: http
+  scrapeTimeout: 30s
+
+## não pode ter um default
+imagePullSecrets:
+  []
+  # - name: regcred
+nameOverride: ""
+fullnameOverride: ""
+
+env:
+  enabled: false
+  data: []
+  # data:
+  #   - name: NAME
+  #     value: VALUE
+
+secret:
+  enabled: false
+  data:
+    {}
+    # key: value
+
+configMap:
+  enabled: false
+  data:
+    {}
+    # key: value
+  injectFile:
+    enabled: false
+    itens:
+      {}
+      # application:
+      #   name: application.yaml
+      #   content: |-
+      #      abc: xyz
+      #   destPath: /app/application.yaml
+      # application2:
+      #   name: application2.yaml
+      #   content: |-
+      #     abc: xyz
+      #   destPath: /app/application2.yaml
+
+volumes:
+  extra:
+    enabled: false
+    data: []
+  persistentVolumeClaim:
+    enabled: false
+    itens: []
+    #  - name: nfs-data
+    #    mountPath: /data
+    #    claimName: nfs-data-clain
+    #    existingClaim: false
+    #    accessModes: ReadWriteOnce
+    #    size: 5Gi
+    #    storageClassName: ebs-gp3   # the reclaim policy (Retain/Delete) comes from the StorageClass
+
+envFrom:
+  existingConfigMaps:
+    enabled: false
+    list: []
+    #  - configMapName
+  existingSecrets:
+    enabled: false
+    list:
+      []
+      # - secretsName
+
+initContainers:
+  enabled: false
+  waitForCmd:
+    image: "paxtecnologia/net-tools:v1"
+  extras: []
+
+# Secrets of an external store (e.g. AWS Secrets Manager) mounted as files by the Secrets Store CSI Driver.
+# One SecretProviderClass per release, named <fullname>. The files are read when the pod starts: a new value in
+# the store needs a pod restart. Examples of every mode: .dev/secretProviderClass/aws.yaml.
+# "env: <NAME>" on an object or a jmesPath entry also gives it as an environment variable: the CSI driver copies
+# the file to the Kubernetes Secret <fullname>-spc (needs syncSecret.enabled in the driver) and the container
+# reads it with secretKeyRef. Without env, no Kubernetes Secret is created.
+secretProviderClass:
+  enabled: false
+  provider: aws
+  # Provider parameters, as is (besides "objects"). AWS with EKS Pod Identity:
+  parameters: {}
+  # parameters:
+  #   region: us-east-1
+  #   usePodIdentity: "true"
+  # Directory with every object as a file ("" = do not mount the directory, only the destPath files).
+  mountPath: /mnt/secrets-store
+  # Provider objects, as is (objectName, objectType, objectAlias, jmesPath...), plus destPath (ours): mount
+  # this object alone at this exact path (subPath), without hiding the other files of the directory.
+  # The file name is objectAlias, otherwise objectName with "/" replaced by "_": set objectAlias.
+  # Each object is read once from the store. A secret with N files: ONE object with a JSON value (one key per
+  # file) and jmesPath, never the same objectName N times (N reads). jmesPath entries also take destPath.
+  objects: []
+  # objects:
+  #   - objectName: my-app/config-xml
+  #     objectType: secretsmanager
+  #     objectAlias: config.xml
+  #     destPath: /opt/app/conf/config.xml
+  #   - objectName: my-app/configs    # {"config_xml": "<...>", "application_yaml": "..."}
+  #     objectType: secretsmanager
+  #     objectAlias: configs.json
+  #     jmesPath:
+  #       - path: config_xml
+  #         objectAlias: config.xml
+  #         destPath: /opt/app/conf/config.xml
+  #       - path: application_yaml
+  #         objectAlias: application.yaml
+  #         destPath: /opt/app/application.yaml
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+  extras: {}
+
+podAnnotations: {}
+
+podSecurityContext:
+  {}
+  # fsGroup: 2000
+
+securityContext:
+  {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+service:
+  type: ClusterIP
+  port: 80
+  #nodePort: 30000
+  # Permite o inject direto de configurações nas portas dos service
+  extra:
+    {}
+    # ports:
+
+ingress:
+  enabled: false
+  appendNamespace: false
+  commonAnnotations: {}
+  # commonAnnotations:
+  #   nginx.ingress.kubernetes.io/enable-cors: "true"
+  # items:
+  #   - className: nginx
+  #     ingressNameOverride: custom-ingress-name
+  #     annotations: {}
+  #     hosts:
+  #       - host: chart-example.local
+  #         paths:
+  #           - path: /
+  #             pathType: Prefix
+  #     tls: []
+  #   - className: alb
+  #     annotations:
+  #       alb.ingress.kubernetes.io/scheme: internet-facing
+  #     hosts:
+  #       - host: chart-example-alb.local
+  #         paths:
+  #           - path: /
+  #             pathType: Prefix
+  #     tls:
+  #       - secretName: chart-example-tls
+  #         hosts:
+  #           - chart-example-alb.local
+
+httpRoute:
+  # Single route (original form): enabled + parentRefs/hostnames/rules below.
+  enabled: false
+  appendNamespace: false
+  annotations: {}
+  # Annotations added to every HTTPRoute (single route and items); the per-route annotations win.
+  commonAnnotations: {}
+  # parentRefs:
+  #   - name: gateway-name
+  #     namespace: istio-system
+  #     sectionName: https
+  # hostnames:
+  #   - chart-example.local
+  # rules:
+  #   - matches:
+  #       - path:
+  #           type: PathPrefix        # default PathPrefix
+  #           value: /                # default /
+  #         # any other Gateway API match field goes as is:
+  #         headers:
+  #           - name: x-version
+  #             value: v2
+  #         method: GET
+  #     # backendRefs are always the Service of this chart (workload-generic.names.service.name / port).
+  #     timeouts:
+  #       request: 30s
+  #     filters:
+  #       - type: CORS
+  #         cors:
+  #           allowOrigins:
+  #             - https://app.example
+  #           allowCredentials: false
+  #           allowMethods:
+  #             - GET
+  #             - POST
+  #           allowHeaders:
+  #             - Content-Type
+  #
+  # Several routes (e.g. one per gateway class), one HTTPRoute per item, like ingress.items. Name:
+  # <fullname>[-<namespace>]-<nameSuffix>, nameSuffix defaults to parentRefs[0].name; nameOverride replaces it.
+  items: []
+  # items:
+  #   - parentRefs:
+  #       - name: general
+  #         namespace: l1-gw-istio
+  #     hostnames:
+  #       - app.example.com
+  #     annotations: {}
+  #     rules:
+  #       - matches:
+  #           - path:
+  #               value: /
+  #   - nameSuffix: infra
+  #     nameOverride: custom-route-name
+  #     parentRefs:
+  #       - name: infra
+  #         namespace: l1-gw-istio
+  #     hostnames:
+  #       - app.infra.example.com
+  #     rules:
+  #       - matches:
+  #           - path:
+  #               value: /admin
+
+resources:
+  {}
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 100
+  metrics:
+    resources:
+      cpu:
+        {}
+        # utilizationPercentage: 80
+      memory:
+        {}
+        # utilizationPercentage: 80
+    pods:
+      metricName: sum_http_server_requests_seconds_count_filted
+      targetAverageValue: 20m
+  stabilizationWindowSeconds: 300
+  scaleDown:
+    value: 1
+    periodSeconds: 300
+  scaleUp:
+    value: 1
+    periodSeconds: 300
+
+nodeSelector: {}
+
+tolerations: []
+
+hostAliases: []
+
+affinity: {}
+# Força a troca do nome do service
+# serviceFullnameOverride: nomeDoService
+
+commonLabels: {}
+
+calicoPolicy:
+  # API of the Calico NetworkPolicy. Empty: crd.projectcalico.org/v1 when the cluster serves it (existing clusters),
+  # otherwise projectcalico.org/v3 (Calico with native v3 CRDs). Set it to force one.
+  apiVersion: ""
+  # Ingress from namespaces labeled calico.policy/<name>.<namespace>: allow-ingress.
+  ingress:
+    enabled: false
+  # Egress to namespaces labeled calico.policy/<name>.<namespace>: allow-egress (projectcalico.org/v3; the
+  # crd.projectcalico.org/v1 form is kept as before).
+  egress:
+    enabled: false

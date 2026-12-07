@@ -1,0 +1,3 @@
+service:
+  annotations:
+    example.com/annotation: "only-service"

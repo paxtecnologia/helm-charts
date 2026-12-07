@@ -1,0 +1,33 @@
+{{- if eq .Values.kind "Deployment" }}
+{{- if .Values.serviceMonitor.enabled -}}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ template "common.names.fullname" $ }}
+  labels: {{- include "common.labels.standard" $ | nindent 4 }}
+    {{- include "workload-generic.labels.AppVersion" $ | nindent 4 }}
+    {{- include "workload-generic.labels.kiali" $ | nindent 4 }}
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+    {{- end }}
+  namespace: {{ template "common.names.namespace" $ }}
+spec:
+  endpoints:
+    - honorLabels: true
+      interval: {{ .Values.serviceMonitor.interval }}
+      path: {{ .Values.serviceMonitor.url }}
+      port: {{ .Values.serviceMonitor.port }}
+      scheme: {{ .Values.serviceMonitor.scheme }}
+      scrapeTimeout: {{ .Values.serviceMonitor.scrapeTimeout }}
+  namespaceSelector:
+    matchNames:
+      - {{ template "common.names.namespace" $ }}
+  selector:
+    matchLabels: {{- include "common.labels.matchLabels" $ | nindent 6 }}
+    matchExpressions:
+      - key: prometheus.io/scrape
+        operator: NotIn
+        values:
+          - "false"
+{{- end }}
+{{- end }}

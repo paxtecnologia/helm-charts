@@ -1,0 +1,132 @@
+# workload-generic
+
+Chart genérico para uma aplicação: um **Deployment** (serviço) ou um **CronJob** (tarefa agendada), escolhido por `kind`. O pod é escrito uma vez só (`templates/_pod.tpl`) e vale para os dois: imagem, `command`/`args`, env, `envFrom`, `secret`, `configMap`, `injectFile`, `secretProviderClass`, PVC, volumes extras, `initContainers`, sidecars (`containers.planList`), `nodeSelector`, `tolerations`, `affinity`, `hostAliases`, `resources`, `securityContext`, ServiceAccount e `calicoPolicy`.
+
+Substitui o `ms-generic` (o mesmo chart com `kind: Deployment`, values compatíveis) e o `cron-job`.
+
+## `kind`
+
+| | `Deployment` (padrão) | `CronJob` |
+|---|---|---|
+| Só neste kind | Service, ServiceMonitor, Ingress, HTTPRoute, HPA, probes, `container.port`, `deployment.*`, `replicaCount` | o bloco `cronJob` (`schedule`, `timeZone`, `concurrencyPolicy`, histórico, `ttlSecondsAfterFinished`, `backoffLimit`, `activeDeadlineSeconds`, `restartPolicy`…) |
+| `secretProviderClass` | os pods reiniciam quando a classe muda (annotation `checksum/secret-provider-class`) | sem checksum: cada execução cria um pod novo, que já lê a versão atual |
+
+O chart falha, em vez de ignorar, quando `kind` não é `Deployment` nem `CronJob`, quando falta `cronJob.schedule` num CronJob, e quando um CronJob liga `ingress`, `httpRoute` ou `autoscaling`. O Service e o ServiceMonitor (ligados por padrão) só não são gerados num CronJob.
+
+```yaml
+kind: CronJob
+cronJob:
+  schedule: "*/10 * * * *"
+  timeZone: America/Sao_Paulo
+container:
+  command: ["/bin/sh", "-c"]
+  args: ["echo run"]
+```
+
+## Migrar do `ms-generic`
+
+Os values são os mesmos (`kind` padrão é `Deployment`). O que muda é o nome do chart, que entra no nome dos recursos (`<release>-<chart>`) e no label `app.kubernetes.io/name`, usado no seletor do Deployment (imutável):
+
+- **Com `nameOverride: ms-generic`** (recomendado para migrar um app que já existe): nomes, seletor e labels continuam iguais. O Deployment é atualizado no lugar e o Service, as rotas e o ServiceMonitor continuam apontando para o mesmo nome.
+- **Sem `nameOverride`:** todos os recursos ganham nome novo (`<release>-workload-generic`). O Helm cria os novos e apaga os antigos no mesmo deploy, então o que referencia o Service pelo nome (rotas, outros apps) precisa mudar junto.
+
+## Migrar do `cron-job`
+
+`kind: CronJob` e o agendamento vai para o bloco `cronJob`:
+
+| `cron-job` | `workload-generic` |
+|---|---|
+| `schedule`, `concurrencyPolicy`, `suspend` | `cronJob.schedule`, `cronJob.concurrencyPolicy`, `cronJob.suspend` |
+| `clearJobHistory.*` | `cronJob.ttlSecondsAfterFinished` (`null` = manter os Jobs) e `cronJob.successfulJobsHistoryLimit` / `failedJobsHistoryLimit` |
+| `jobTemplate.*` | `cronJob.backoffLimit`, `parallelism`, `completions`, `activeDeadlineSeconds`, `restartPolicy` |
+| `image.command`, `image.args` | `container.command`, `container.args` |
+| `env` (lista) | `env.enabled: true` + `env.data` |
+| `containersSecondary` | `containers.planList` |
+| `MY_JOB_NAME` (env) | `MY_POD_NAME` |
+
+## Como testar para desenvolver
+
+Cada arquivo de `.dev` é um caso; renderize um por vez (os de `.dev/cronJob` usam `kind: CronJob`):
+
+```shell
+for f in $(find .dev -type f -name '*.yaml'); do
+  helm template -n batata --values ./values.yaml --values "$f" default . > /dev/null || echo "FALHA: $f"
+done
+```
+
+Validação contra o schema do Kubernetes e das CRDs, sem cluster:
+
+```shell
+for f in $(find .dev -type f -name '*.yaml'); do helm template -n batata --values ./values.yaml --values "$f" default .; echo ---; done \
+  | kubeconform -strict -summary \
+      -schema-location default \
+      -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+```
+
+## Gateway API (`httpRoute`)
+
+Dois formatos, que podem ser usados juntos:
+
+- **Rota única (formato original):** `httpRoute.enabled: true` com `parentRefs`, `hostnames` e `rules` no primeiro nível. Renderiza igual às versões anteriores (agora com `namespace` no metadata).
+- **Várias rotas:** `httpRoute.items`, um `HTTPRoute` por item (ex.: um por classe de gateway), como o `ingress.items`. Nome: `<fullname>[-<namespace>]-<nameSuffix>`; `nameSuffix` usa `parentRefs[0].name` por padrão, e `nameOverride` substitui o nome inteiro.
+
+Em cada regra: `matches` aceita, além de `path` (padrão `PathPrefix` `/`), qualquer campo de match do Gateway API (`headers`, `queryParams`, `method`); `filters` e `timeouts` vão do jeito que estão. O `backendRefs` é sempre o Service deste chart. `httpRoute.commonAnnotations` vale para todas as rotas; as `annotations` de cada rota têm precedência.
+
+## Network policies do Calico (`calicoPolicy`)
+
+A API é escolhida pelo cluster (`calicoPolicy.apiVersion` vazio):
+
+- cluster que serve `crd.projectcalico.org/v1` (os EKS existentes): `crd.projectcalico.org/v1`, **exatamente como antes**, para um upgrade não trocar o grupo de uma policy que já existe;
+- senão, `projectcalico.org/v3` (Calico com CRDs nativas v3).
+
+Sem cluster (`helm template` sem `--kube-context`/`--api-versions`), usa `crd.projectcalico.org/v1`. Para forçar, defina `calicoPolicy.apiVersion`.
+
+- `calicoPolicy.ingress`: entrada vinda dos namespaces com o label `calico.policy/<name>.<namespace>: allow-ingress`.
+- `calicoPolicy.egress`: no `projectcalico.org/v3`, saída para os namespaces com o label `calico.policy/<name>.<namespace>: allow-egress`. No `crd.projectcalico.org/v1` a regra continua como era (`source` numa regra de egress, que é o próprio pod), para não mudar o comportamento dos clusters existentes.
+
+## Secrets de cofre externo como arquivo (`secretProviderClass`)
+
+Monta segredos de um cofre externo (ex.: AWS Secrets Manager) como **arquivos** no pod, pelo Secrets Store CSI Driver. Exige o driver e o provider no cluster (no EKS, o add-on `aws-secrets-store-csi-driver-provider`). Sem `env`, **nenhum Secret do Kubernetes é criado**. Exemplos de todos os modos: [`.dev/secretProviderClass/aws.yaml`](.dev/secretProviderClass/aws.yaml).
+
+- Um `SecretProviderClass` por release, com o nome `<fullname>`.
+- `parameters` vai para o provider do jeito que está. Na AWS com Pod Identity: `region` e `usePodIdentity: "true"`. A permissão vem da associação de Pod Identity da ServiceAccount do chart (`serviceAccount.name`), sem anotação.
+- `objects` vai para o provider do jeito que está (`objectName`, `objectType`, `objectAlias`, `jmesPath`…), mais o nosso `destPath`.
+- `mountPath` (padrão `/mnt/secrets-store`): diretório com todos os objetos. Com `""`, o diretório não é montado.
+- `destPath`: monta só aquele objeto, com `subPath`, no caminho exato, sem esconder o resto do diretório da imagem. O nome do arquivo é o `objectAlias`, ou o `objectName` com `/` trocado por `_`, então use `objectAlias`.
+- **Secret com N arquivos: um objeto só, com `jmesPath`.** O provider lê cada objeto uma vez. Repetir o mesmo `objectName` N vezes faz N leituras no cofre. O certo é guardar a secret como JSON, com uma chave por arquivo, e quebrar com `jmesPath` (1 leitura, N arquivos). Cada entrada do `jmesPath` também aceita `destPath`. O valor de cada chave precisa ser texto (XML e YAML funcionam, escapados no JSON); binário não serve por esse caminho.
+- **Variável de ambiente, para app que não lê arquivo:** `env: <NOME>` num objeto ou numa entrada do `jmesPath`. O CSI driver copia aquele arquivo para o Secret do Kubernetes `<fullname>-spc` (o `secretObjects` é gerado pelo chart), e o container lê com `secretKeyRef`. Exige `syncSecret.enabled: true` no driver (no add-on, o bloco `secrets-store-csi-driver`). O Secret só é criado quando o pod monta o volume. `env` e `destPath` podem ser usados juntos.
+- Os arquivos são lidos quando o pod sobe. Um valor novo no cofre só entra quando o pod reinicia. Uma mudança no `secretProviderClass` reinicia os pods sozinha (annotation `checksum/secret-provider-class`).
+
+```yaml
+secretProviderClass:
+  enabled: true
+  parameters:
+    region: us-east-1
+    usePodIdentity: "true"
+  objects:
+    - objectName: my-app/config-xml
+      objectType: secretsmanager
+      objectAlias: config.xml
+      destPath: /opt/app/conf/config.xml
+```
+
+Secret com N arquivos (1 leitura no cofre), com o valor `{"config_xml": "<...>", "application_yaml": "..."}`:
+
+```yaml
+secretProviderClass:
+  enabled: true
+  parameters:
+    region: us-east-1
+    usePodIdentity: "true"
+  objects:
+    - objectName: my-app/configs
+      objectType: secretsmanager
+      objectAlias: configs.json          # o JSON inteiro também vira arquivo
+      jmesPath:
+        - path: config_xml
+          objectAlias: config.xml
+          destPath: /opt/app/conf/config.xml
+        - path: application_yaml
+          objectAlias: application.yaml
+          destPath: /opt/app/application.yaml
+```

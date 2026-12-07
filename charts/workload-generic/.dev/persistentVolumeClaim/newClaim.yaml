@@ -1,0 +1,12 @@
+volumes:
+  persistentVolumeClaim:
+    enabled: true
+    itens:
+     - name: nfs-data
+       mountPath: /data
+       claimName: nfs-data-clain
+       existingClaim: false
+       accessModes: ReadWriteOnce
+       size: 5Gi
+       storageClassName: ebs-gp3
+       labels: {}

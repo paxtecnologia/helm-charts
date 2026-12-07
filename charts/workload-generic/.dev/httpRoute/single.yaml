@@ -1,0 +1,22 @@
+# Single route (original form): renders one HTTPRoute <fullname>[-<namespace>].
+httpRoute:
+  enabled: true
+  appendNamespace: true
+  annotations:
+    example.com/route: single
+  parentRefs:
+    - name: general
+      namespace: l1-gw-istio
+  hostnames:
+    - app.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            add:
+              - name: x-route
+                value: single
