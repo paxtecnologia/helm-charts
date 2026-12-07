@@ -148,8 +148,25 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment; res
           {{- if or .Values.containers.volumeMounts.extra.enabled .Values.secretProviderClass.enabled .Values.configMap.injectFile.enabled .Values.volumes.persistentVolumeClaim.enabled }}
           volumeMounts:
             {{- range .Values.volumes.persistentVolumeClaim.itens }}
+            {{- if not (or .mountPath .mounts) }}
+            {{- fail (printf "volumes.persistentVolumeClaim.itens[%s]: mountPath or mounts is required" .name) }}
+            {{- end }}
+            {{- if .mountPath }}
             - name: {{ .name }}
               mountPath: {{ .mountPath }}
+            {{- end }}
+            {{- /* the same volume mounted several times, each with a subPath (e.g. two directories of one EFS PV) */}}
+            {{- $volume := .name }}
+            {{- range .mounts }}
+            - name: {{ $volume }}
+              mountPath: {{ required (printf "volumes.persistentVolumeClaim.itens[%s].mounts[].mountPath is required" $volume) .mountPath }}
+              {{- with .subPath }}
+              subPath: {{ . }}
+              {{- end }}
+              {{- if .readOnly }}
+              readOnly: true
+              {{- end }}
+            {{- end }}
             {{- end }}
             {{- range $key, $value := .Values.configMap.injectFile.itens }}
             - name: {{ $key }} 

@@ -1,0 +1,52 @@
+# Static PV (e.g. a fixed path of an EFS, mounted directly): each item with persistentVolume.enabled gets its own
+# PV (<namespace>-<claimName>, Retain, storageClassName "", claimRef to the PVC) and its PVC (volumeName = the PV).
+# Several items = several PV/PVC pairs. Items without persistentVolume are dynamic PVCs, as before.
+volumes:
+  persistentVolumeClaim:
+    enabled: true
+    itens:
+      - name: input
+        mountPath: /data/input
+        claimName: my-app-input
+        accessModes: ReadWriteMany
+        size: 1Gi
+        persistentVolume:
+          enabled: true
+          csi:
+            driver: efs.csi.aws.com
+            volumeHandle: fs-0123456789abcdef0:/my-app/input
+      - name: output
+        mountPath: /data/output
+        claimName: my-app-output
+        accessModes: ReadWriteMany
+        size: 1Gi
+        persistentVolume:
+          enabled: true
+          mountOptions:
+            - tls
+          csi:
+            driver: efs.csi.aws.com
+            volumeHandle: fs-0123456789abcdef0:/my-app/output
+      - name: cache
+        mountPath: /cache
+        claimName: my-app-cache
+        accessModes: ReadWriteOnce
+        size: 1Gi
+        storageClassName: gp3
+      # One PV on the parent directory, mounted twice with subPath (no duplicated PV/PVC):
+      # fs:/my-app/shared/reports -> /data/reports and fs:/my-app/shared/archive -> /data/archive (read only)
+      - name: shared
+        claimName: my-app-shared
+        accessModes: ReadWriteMany
+        size: 1Gi
+        persistentVolume:
+          enabled: true
+          csi:
+            driver: efs.csi.aws.com
+            volumeHandle: fs-0123456789abcdef0:/my-app/shared
+        mounts:
+          - mountPath: /data/reports
+            subPath: reports
+          - mountPath: /data/archive
+            subPath: archive
+            readOnly: true
