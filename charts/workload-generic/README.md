@@ -155,6 +155,39 @@ calicoPolicy:
 
 Com sidecar do Istio, o tráfego sai com o IP do pod, então a mesma regra vale. Mais exemplos: [`.dev/calicoPolicy/rules.yaml`](.dev/calicoPolicy/rules.yaml).
 
+## Saída restrita por nome de DNS (`istio.egress`)
+
+O Calico OSS só filtra por IP (`nets`). Para liberar a saída só para alguns hosts, o filtro por nome fica no Istio, **só para os pods do release** (precisa do sidecar do Istio nos pods):
+
+- `Sidecar` `<fullname>` com `workloadSelector` nos pods do release e `outboundTrafficPolicy.mode: REGISTRY_ONLY`: os pods alcançam só o que está no registro do Istio (os serviços do cluster e os hosts abaixo). Os outros releases do namespace não são afetados.
+- um `ServiceEntry` por host, `<fullname>-egress-<host>`, com `location: MESH_EXTERNAL`, `resolution: DNS` (`NONE` para host com `*`) e `exportTo` (padrão `["."]`, o namespace do release).
+- `protocol` padrão `TLS`: filtra pelo SNI, sem abrir o TLS.
+
+A rede em si continua precisando da regra do Calico para a porta. Exemplo completo (HTTPS para um host só):
+
+```yaml
+podLabels:
+  sidecar.istio.io/inject: "true"
+calicoPolicy:
+  rules:
+    egress:
+      - action: Allow                     # TCP 443 para fora das faixas privadas
+        protocol: TCP
+        destination:
+          nets: [0.0.0.0/0]
+          notNets: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+          ports: [443]
+istio:
+  egress:
+    enabled: true                         # e o Istio deixa passar só estes hosts
+    hosts:
+      - host: api.example.com
+        ports:
+          - number: 443
+```
+
+Mais exemplos: [`.dev/istio/egress.yaml`](.dev/istio/egress.yaml).
+
 ## Secrets de cofre externo como arquivo (`secretProviderClass`)
 
 Monta segredos de um cofre externo (ex.: AWS Secrets Manager) como **arquivos** no pod, pelo Secrets Store CSI Driver. Exige o driver e o provider no cluster (no EKS, o add-on `aws-secrets-store-csi-driver-provider`). Sem `env`, **nenhum Secret do Kubernetes é criado**. Exemplos de todos os modos: [`.dev/secretProviderClass/aws.yaml`](.dev/secretProviderClass/aws.yaml).

@@ -1,0 +1,44 @@
+{{- include "workload-generic.useReleaseName" . }}
+{{- if .Values.istio.egress.enabled }}
+{{- /* Egress restricted by DNS name, only for the pods of this release: a Sidecar REGISTRY_ONLY (the pods reach
+       only what is in the Istio registry: the services of the cluster and the ServiceEntry below) and a
+       ServiceEntry with the external hosts of the release. Needs the Istio sidecar in the pods. */}}
+---
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: {{ template "common.names.fullname" . }}
+  namespace: {{ template "common.names.namespace" . }}
+  labels: {{- include "common.labels.standard" . | nindent 4 }}
+spec:
+  workloadSelector:
+    labels: {{- include "common.labels.matchLabels" . | nindent 6 }}
+  outboundTrafficPolicy:
+    mode: REGISTRY_ONLY
+{{- range .Values.istio.egress.hosts }}
+{{- $host := required "istio.egress.hosts[].host is required" .host }}
+---
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  {{- /* one per host: <fullname>-egress-<host with the dots as dashes> */}}
+  name: {{ printf "%s-egress-%s" (include "common.names.fullname" $) ($host | replace "." "-" | replace "*" "wildcard") | trunc 253 | trimSuffix "-" }}
+  namespace: {{ template "common.names.namespace" $ }}
+  labels: {{- include "common.labels.standard" $ | nindent 4 }}
+spec:
+  hosts:
+    - {{ $host | quote }}
+  ports:
+    {{- range (required (printf "istio.egress.hosts[%s].ports is required" $host) .ports) }}
+    {{- $protocol := upper (default "TLS" .protocol) }}
+    - number: {{ .number }}
+      name: {{ printf "%s-%v" (lower $protocol) .number }}
+      protocol: {{ $protocol }}
+    {{- end }}
+  location: MESH_EXTERNAL
+  {{- /* Istio does not accept resolution DNS with a wildcard host */}}
+  resolution: {{ ternary "NONE" "DNS" (contains "*" $host) }}
+  exportTo:
+    {{- toYaml $.Values.istio.egress.exportTo | nindent 4 }}
+{{- end }}
+{{- end }}
