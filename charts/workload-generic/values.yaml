@@ -150,6 +150,29 @@ volumes:
     #    accessModes: ReadWriteOnce
     #    size: 5Gi
     #    storageClassName: ebs-gp3   # the reclaim policy (Retain/Delete) comes from the StorageClass
+    #  # Static PV (fixed path of a file system, e.g. EFS without access point): the chart also creates the PV
+    #  # <namespace>-<claimName> (Retain, storageClassName "", claimRef to this PVC). Examples:
+    #  # .dev/persistentVolumeClaim/staticPv.yaml
+    #  - name: input
+    #    mountPath: /data/input
+    #    claimName: my-app-input
+    #    accessModes: ReadWriteMany
+    #    size: 1Gi
+    #    persistentVolume:
+    #      enabled: true
+    #      mountOptions: []
+    #      csi:
+    #        driver: efs.csi.aws.com
+    #        volumeHandle: fs-0123456789abcdef0:/my-app/input
+    #        volumeAttributes: {}
+    #    # Instead of (or besides) mountPath: the same volume mounted several times, one subPath each
+    #    # (e.g. two directories of one EFS PV, without duplicating PV/PVC). mountPath or mounts is required.
+    #    mounts:
+    #      - mountPath: /data/reports
+    #        subPath: reports
+    #      - mountPath: /data/archive
+    #        subPath: archive
+    #        readOnly: true
 
 envFrom:
   existingConfigMaps:

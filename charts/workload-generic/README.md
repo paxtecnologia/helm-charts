@@ -45,6 +45,58 @@ Os values são os mesmos (`kind` padrão é `Deployment`). No `ms-generic` os re
 | `containersSecondary` | `containers.planList` |
 | `MY_JOB_NAME` (env) | `MY_POD_NAME` |
 
+## Volumes persistentes (`volumes.persistentVolumeClaim`)
+
+Cada item de `itens` é um volume montado no pod (`name` dentro do pod, `mountPath`) e um PVC (`claimName`). Vários itens geram vários volumes. `existingClaim: true` usa um PVC que já existe, sem criar nada.
+
+- **PVC dinâmico** (padrão): o PVC pede o disco à StorageClass do item (`storageClassName`). A política de retenção vem da StorageClass.
+- **PV estático** (`persistentVolume.enabled: true`): para um caminho fixo de um file system (ex.: EFS montado direto, sem access point). O chart cria também o PV, e o par fica preso um ao outro:
+  - **PV** `<namespace>-<claimName>` (nome único no cluster, porque o PV não tem namespace), com `storageClassName: ""`, `persistentVolumeReclaimPolicy: Retain`, `capacity` e `accessModes` do item, `claimRef` para o PVC do próprio release e `csi` (`driver`, `volumeHandle`, `volumeAttributes` opcional) e `mountOptions` opcional;
+  - **PVC** `<claimName>` com `storageClassName: ""` e `volumeName` = o PV.
+
+  Cada release cria os próprios PV e PVC; dois releases podem ter PVs diferentes para o mesmo caminho. Com `Retain`, um `helm uninstall` apaga o PV e o PVC, mas não os dados do file system. O driver CSI (ex.: `efs.csi.aws.com`) precisa estar instalado no cluster.
+
+```yaml
+volumes:
+  persistentVolumeClaim:
+    enabled: true
+    itens:
+      - name: input
+        mountPath: /data/input
+        claimName: my-app-input
+        accessModes: ReadWriteMany
+        size: 1Gi
+        persistentVolume:
+          enabled: true
+          csi:
+            driver: efs.csi.aws.com
+            volumeHandle: fs-0123456789abcdef0:/my-app/input
+```
+
+**Vários diretórios do mesmo volume, sem duplicar PV e PVC:** use `mounts` no lugar de (ou junto com) `mountPath`. O mesmo volume é montado várias vezes, cada uma com o seu `subPath` (e `readOnly` opcional). Ex.: um PV na pasta-pai `fs-...:/my-app/shared` e duas montagens:
+
+```yaml
+      - name: shared
+        claimName: my-app-shared
+        accessModes: ReadWriteMany
+        size: 1Gi
+        persistentVolume:
+          enabled: true
+          csi:
+            driver: efs.csi.aws.com
+            volumeHandle: fs-0123456789abcdef0:/my-app/shared
+        mounts:
+          - mountPath: /data/reports
+            subPath: reports          # fs-...:/my-app/shared/reports
+          - mountPath: /data/archive
+            subPath: archive
+            readOnly: true
+```
+
+O PV dá acesso à pasta-pai, mas o container só vê os subdiretórios montados; o kubelet cria o subdiretório se ele não existir. Cada item precisa de `mountPath` ou `mounts`.
+
+Mais exemplos (vários PVs, um PVC dinâmico e `mounts` juntos): [`.dev/persistentVolumeClaim/staticPv.yaml`](.dev/persistentVolumeClaim/staticPv.yaml).
+
 ## Como testar para desenvolver
 
 Cada arquivo de `.dev` é um caso; renderize um por vez (os de `.dev/cronJob` usam `kind: CronJob`):

@@ -1,15 +1,49 @@
 {{- include "workload-generic.useReleaseName" . }}
 {{- if .Values.volumes.persistentVolumeClaim.enabled }}
+{{- $namespace := include "common.names.namespace" . }}
 {{- range $item := .Values.volumes.persistentVolumeClaim.itens }}
   {{- if not $item.existingClaim }}
+  {{- $claimLabels := include "common.tplvalues.merge" ( dict "values" ( list $item.labels $.Values.commonLabels ) "context" $ ) }}
+  {{- $static := and $item.persistentVolume $item.persistentVolume.enabled }}
+  {{- /* static PV: cluster-scoped, so the name carries the namespace to be unique in the cluster */}}
+  {{- $pvName := printf "%s-%s" $namespace $item.claimName | trunc 253 | trimSuffix "-" }}
+  {{- if $static }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $pvName }}
+  labels: {{- include "common.labels.matchLabels" ( dict "customLabels" $claimLabels "context" $ ) | nindent 4 }}
+spec:
+  storageClassName: ""
+  persistentVolumeReclaimPolicy: Retain
+  accessModes:
+    - {{ $item.accessModes }}
+  capacity:
+    storage: {{ $item.size }}
+  {{- with $item.persistentVolume.mountOptions }}
+  mountOptions: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- /* only the PVC of this release can bind to this PV */}}
+  claimRef:
+    namespace: {{ $namespace }}
+    name: {{ $item.claimName }}
+  {{- $csi := default dict $item.persistentVolume.csi }}
+  csi:
+    driver: {{ required (printf "volumes.persistentVolumeClaim.itens[%s].persistentVolume.csi.driver is required" $item.claimName) $csi.driver }}
+    volumeHandle: {{ required (printf "volumes.persistentVolumeClaim.itens[%s].persistentVolume.csi.volumeHandle is required" $item.claimName) $csi.volumeHandle | quote }}
+    {{- with $csi.volumeAttributes }}
+    volumeAttributes: {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ $item.claimName }}
-  {{- $claimLabels := include "common.tplvalues.merge" ( dict "values" ( list $item.labels $.Values.commonLabels ) "context" . ) }}
+  namespace: {{ $namespace }}
   labels: {{- include "common.labels.matchLabels" ( dict "customLabels" $claimLabels "context" $ ) | nindent 4 }}
-  {{- if .annotations }}
+  {{- if $item.annotations }}
   annotations: {{- include "common.tplvalues.render" ( dict "value" $item.annotations "context" $) | nindent 4 }}
   {{- end }}
 spec:
@@ -18,7 +52,10 @@ spec:
   resources:
     requests:
       storage: {{ $item.size }}
-  {{- if $item.storageClassName }}
+  {{- if $static }}
+  storageClassName: ""
+  volumeName: {{ $pvName }}
+  {{- else if $item.storageClassName }}
   storageClassName: {{ $item.storageClassName }}
   {{- end }}
   {{- end }}
