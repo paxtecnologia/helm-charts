@@ -20,9 +20,6 @@ spec:
   {{- if $item.storageClassName }}
   storageClassName: {{ $item.storageClassName }}
   {{- end }}
-  {{- if $item.persistentVolumeReclaimPolicy }}
-  persistentVolumeReclaimPolicy: {{ $item.persistentVolumeReclaimPolicy }}
-  {{- end }}
   {{- end }}
 {{- end }}
 {{- end }}

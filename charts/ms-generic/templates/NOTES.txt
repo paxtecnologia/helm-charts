@@ -1,9 +1,11 @@
 1. Get the application URL by running these commands:
 {{- if .Values.ingress.enabled }}
-{{- range $host := .Values.ingress.hosts }}
+{{- range $item := .Values.ingress.items }}
+{{- range $host := $item.hosts }}
   {{- range .paths }}
-  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
+  http{{ if $item.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
   {{- end }}
+{{- end }}
 {{- end }}
 {{- else if contains "NodePort" .Values.service.type }}
   export NODE_PORT=$(kubectl get --namespace {{ template "common.names.namespace" $ }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "ms-generic.fullname" . }})

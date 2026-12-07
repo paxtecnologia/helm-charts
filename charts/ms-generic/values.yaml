@@ -119,14 +119,13 @@ volumes:
   persistentVolumeClaim:
     enabled: false
     itens: []
-    #  - name: nfsData
+    #  - name: nfs-data
     #    mountPath: /data
     #    claimName: nfs-data-clain
     #    existingClaim: false
     #    accessModes: ReadWriteOnce
     #    size: 5Gi
-    #    storageClassName: ebs-gp3
-    #    persistentVolumeReclaimPolicy: Retain
+    #    storageClassName: ebs-gp3   # the reclaim policy (Retain/Delete) comes from the StorageClass
 
 envFrom:
   existingConfigMaps:
@@ -143,7 +142,7 @@ initContainers:
   enabled: false
   waitForCmd:
     image: "paxtecnologia/net-tools:v1"
-  extra: []
+  extras: []
 
 # Secrets of an external store (e.g. AWS Secrets Manager) mounted as files by the Secrets Store CSI Driver.
 # One SecretProviderClass per release, named <fullname>. The files are read when the pod starts: a new value in

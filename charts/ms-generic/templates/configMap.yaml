@@ -1,0 +1,17 @@
+{{- if .Values.configMap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ template "common.names.fullname" $ }}-helm
+  namespace: {{ template "common.names.namespace" $ }}
+  labels: {{- include "common.labels.standard" $ | nindent 4 }}
+    {{- include "ms-generic.labels.AppVersion" $ | nindent 4 }}
+    {{- include "ms-generic.labels.kiali" $ | nindent 4 }}
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+    {{- end }}
+data:
+  {{- range $key, $val := .Values.configMap.data }}
+  {{ $key }}: {{ $val | toString | quote }}
+  {{- end }}
+{{- end }}

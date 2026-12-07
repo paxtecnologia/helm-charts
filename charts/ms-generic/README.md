@@ -70,3 +70,14 @@ secretProviderClass:
           objectAlias: application.yaml
           destPath: /opt/app/application.yaml
 ```
+
+## Correções — 1.5.0
+
+- **`configMap.enabled`**: o chart agora cria o ConfigMap `<fullname>-helm` a partir de `configMap.data` (antes o Deployment fazia `envFrom` de um ConfigMap que não existia, e o pod não subia).
+- **`service.annotations`** vale mesmo sem `commonAnnotations` (antes era ignorado), nos dois Services.
+- **`initContainers.extras`**: o default do values passou de `extra` para `extras`, o nome que o template lê.
+- **PVC**: sai o `persistentVolumeReclaimPolicy`, que é campo do PV e era descartado. A política (`Retain`/`Delete`) vem da StorageClass.
+- **`revisionHistoryLimit`** vale também com o HPA ligado.
+- **`NOTES.txt`** mostra as URLs a partir de `ingress.items`.
+- **Ingress**: só `networking.k8s.io/v1` (Kubernetes 1.19 ou mais novo); o `pathType` padrão é `Prefix`, porque nessa API ele é obrigatório.
+- **HPA** com `namespace` no metadata; o Service extra não gera mais um documento vazio; o container usa `container.name` (padrão `app`, igual a antes).
