@@ -104,44 +104,51 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment; res
             {{- end }}
           {{- end }}
           {{- if eq .Values.kind "Deployment" }}
+          {{- /* container.port null/empty: no http-app port (e.g. a daemon that only opens outbound connections) */}}
+          {{- if or .Values.container.port .Values.container.extra.ports }}
           ports:
+            {{- if .Values.container.port }}
             - name: http-app
               containerPort: {{ .Values.container.port }}
               protocol: TCP
+            {{- end }}
             {{- range .Values.container.extra.ports }}
             - name: {{ .name }}
               containerPort: {{ .port }}
               protocol: {{ default "TCP" .protocol }}
             {{- end }}
-          {{- if .Values.probe.startupProbe.enabled }}
-          startupProbe:
-            httpGet:
-              path: {{ .Values.probe.startupProbe.path }}
-              port: {{ .Values.probe.startupProbe.port | default .Values.probe.port | default "http-app" }}
-            timeoutSeconds: {{ .Values.probe.startupProbe.timeoutSeconds }}
-            periodSeconds: {{ .Values.probe.startupProbe.periodSeconds }}
-            successThreshold: {{ .Values.probe.startupProbe.successThreshold }}
-            failureThreshold: {{ .Values.probe.startupProbe.failureThreshold }}
-            initialDelaySeconds: {{ .Values.probe.startupProbe.initialDelaySeconds }}
           {{- end }}
+          {{- $probePort := .Values.probe.port | default "http-app" }}
+          {{- $startup := .Values.probe.startupProbe }}
+          {{- if $startup.enabled }}
+          startupProbe:
+            {{- include "workload-generic.probeHandler" (dict "exec" $startup.exec "path" $startup.path "port" ($startup.port | default $probePort)) | nindent 12 }}
+            timeoutSeconds: {{ $startup.timeoutSeconds }}
+            periodSeconds: {{ $startup.periodSeconds }}
+            successThreshold: {{ $startup.successThreshold }}
+            failureThreshold: {{ $startup.failureThreshold }}
+            initialDelaySeconds: {{ $startup.initialDelaySeconds }}
+          {{- end }}
+          {{- $liveness := .Values.probe.livenessProbe | default dict }}
+          {{- if or (not (hasKey $liveness "enabled")) $liveness.enabled }}
           livenessProbe:
-            httpGet:
-              path: {{ or .Values.probe.liveness .Values.probe.path }}
-              port: {{ .Values.probe.port | default "http-app" }}
+            {{- include "workload-generic.probeHandler" (dict "exec" $liveness.exec "path" ($liveness.path | default .Values.probe.liveness | default .Values.probe.path) "port" $probePort) | nindent 12 }}
             timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
             periodSeconds: {{ .Values.probe.periodSeconds }}
             successThreshold: {{ .Values.probe.successThreshold }}
             failureThreshold: {{ .Values.probe.failureThreshold }}
             initialDelaySeconds: {{ .Values.probe.initialDelaySeconds }}
+          {{- end }}
+          {{- $readiness := .Values.probe.readinessProbe | default dict }}
+          {{- if or (not (hasKey $readiness "enabled")) $readiness.enabled }}
           readinessProbe:
-            httpGet:
-              path: {{ or .Values.probe.readiness .Values.probe.path }}
-              port: {{ .Values.probe.port | default "http-app" }}
+            {{- include "workload-generic.probeHandler" (dict "exec" $readiness.exec "path" ($readiness.path | default .Values.probe.readiness | default .Values.probe.path) "port" $probePort) | nindent 12 }}
             timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
             periodSeconds: {{ .Values.probe.periodSeconds }}
             successThreshold: {{ .Values.probe.successThreshold }}
             failureThreshold: {{ .Values.probe.failureThreshold }}
             initialDelaySeconds: {{ .Values.probe.initialDelaySeconds }}
+          {{- end }}
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
@@ -268,3 +275,17 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment; res
       restartPolicy: {{ .Values.cronJob.restartPolicy }}
       {{- end }}
 {{- end }}
+
+{{/*
+Handler of a probe: exec (when exec.command is set) or httpGet (path, port).
+Usage: include "workload-generic.probeHandler" (dict "exec" .exec "path" .path "port" .port)
+*/}}
+{{- define "workload-generic.probeHandler" -}}
+{{- if and .exec .exec.command -}}
+exec: {{- toYaml .exec | nindent 2 }}
+{{- else -}}
+httpGet:
+  path: {{ .path }}
+  port: {{ .port }}
+{{- end -}}
+{{- end -}}

@@ -61,6 +61,38 @@ probe:
     path: /actuator/health/liveness
 ```
 
+Cada probe pode ser desligada ou trocada por um comando:
+
+| Campo | Efeito |
+|---|---|
+| `probe.livenessProbe.enabled` / `probe.readinessProbe.enabled` / `probe.startupProbe.enabled` | `false` = sem a probe (padrão `true`) |
+| `probe.livenessProbe.path` / `probe.readinessProbe.path` | caminho HTTP; vazio = `probe.liveness` / `probe.readiness` (formato antigo, continua valendo) e depois `probe.path` |
+| `probe.<livenessProbe, readinessProbe, startupProbe>.exec.command` | checa por comando em vez de `httpGet` |
+
+## Deployment sem porta
+
+Para um processo que não abre porta (por exemplo, um agente que só faz conexões de saída): `container.port: null` tira a porta `http-app` e `service.enabled: false` não cria o Service nem o Pod de `helm test`. `serviceMonitor`, `ingress` e `httpRoute` dependem do Service e precisam estar desligados (o render falha se algum estiver ligado). Exemplo completo em `.dev/deployment/noPort.yaml`:
+
+```yaml
+container:
+  port: null
+service:
+  enabled: false
+serviceMonitor:
+  enabled: false
+probe:
+  startupProbe:
+    enabled: false
+  livenessProbe:
+    exec:
+      command: ["sh", "-c", "pgrep -x my-agent"]
+  readinessProbe:
+    enabled: false
+deployment:
+  strategy:
+    type: Recreate   # uma instância por vez
+```
+
 ## Migrar do `ms-generic`
 
 Os values são os mesmos (`kind` padrão é `Deployment`). No `ms-generic` os recursos se chamavam `<release>-ms-generic`, com o label `app.kubernetes.io/name: ms-generic` no seletor do Deployment (imutável). Para migrar um app que já existe sem mudar nada, use **`nameOverride: ms-generic`**: nomes, seletor e labels continuam iguais e o Deployment é atualizado no lugar. Sem ele, os recursos passam a se chamar `<release>`: o Helm cria os novos e apaga os antigos no mesmo deploy, e o que referencia o Service pelo nome (rotas, outros apps) precisa mudar junto.

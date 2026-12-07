@@ -37,7 +37,7 @@ image:
 
 container:
   name: app
-  port: 80                        # kind Deployment only
+  port: 80                        # kind Deployment only; null = no http-app port
   command: []
   args: []
   # args:
@@ -71,9 +71,22 @@ probe:
   successThreshold: 1
   failureThreshold: 3
   initialDelaySeconds: 10
+  # liveness / readiness: enabled false = no probe. path empty = probe.liveness / probe.readiness (path, as in
+  # earlier versions), then probe.path. exec.command set = check by command instead of httpGet.
+  livenessProbe:
+    enabled: true
+    path: ""
+    exec: {}
+    # exec:
+    #   command: ["sh", "-c", "pgrep -x my-agent"]
+  readinessProbe:
+    enabled: true
+    path: ""
+    exec: {}
   startupProbe:
     enabled: true
     path: "/"
+    exec: {}
     # port: empty = probe.port
     port: ""
     timeoutSeconds: 10
@@ -251,6 +264,9 @@ securityContext:
   # runAsUser: 1000
 
 service:
+  # false: no Service and no helm test Pod (e.g. a daemon without ports); serviceMonitor, ingress and httpRoute
+  # need the Service and must be off too.
+  enabled: true
   type: ClusterIP
   port: 80
   #nodePort: 30000

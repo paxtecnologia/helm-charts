@@ -1,0 +1,21 @@
+# Deployment without ports: a daemon that only opens outbound connections. No http-app port, no Service
+# (nor helm test Pod), no ServiceMonitor; liveness by command, no readiness and no startupProbe. One replica
+# with Recreate, so two instances never run at the same time.
+kind: Deployment
+container:
+  port: null
+service:
+  enabled: false
+serviceMonitor:
+  enabled: false
+probe:
+  startupProbe:
+    enabled: false
+  livenessProbe:
+    exec:
+      command: ["sh", "-c", "pgrep -x my-agent"]
+  readinessProbe:
+    enabled: false
+deployment:
+  strategy:
+    type: Recreate
