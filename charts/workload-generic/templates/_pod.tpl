@@ -117,7 +117,7 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment; res
           startupProbe:
             httpGet:
               path: {{ .Values.probe.startupProbe.path }}
-              port: {{ default .Values.probe.startupProbe.port }}
+              port: {{ .Values.probe.startupProbe.port | default .Values.probe.port | default "http-app" }}
             timeoutSeconds: {{ .Values.probe.startupProbe.timeoutSeconds }}
             periodSeconds: {{ .Values.probe.startupProbe.periodSeconds }}
             successThreshold: {{ .Values.probe.startupProbe.successThreshold }}
@@ -127,7 +127,7 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment; res
           livenessProbe:
             httpGet:
               path: {{ or .Values.probe.liveness .Values.probe.path }}
-              port: http-app
+              port: {{ .Values.probe.port | default "http-app" }}
             timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
             periodSeconds: {{ .Values.probe.periodSeconds }}
             successThreshold: {{ .Values.probe.successThreshold }}
@@ -136,7 +136,7 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment; res
           readinessProbe:
             httpGet:
               path: {{ or .Values.probe.readiness .Values.probe.path }}
-              port: http-app
+              port: {{ .Values.probe.port | default "http-app" }}
             timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
             periodSeconds: {{ .Values.probe.periodSeconds }}
             successThreshold: {{ .Values.probe.successThreshold }}

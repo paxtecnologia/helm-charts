@@ -61,15 +61,10 @@ deployment:
       maxSurge: 1 # Número máximo de pods adicionais durante a atualização (se a estratégia for RollingUpdate)
       maxUnavailable: 0 # Número máximo de pods indisponíveis durante a atualização (se a estratégia for RollingUpdate)
 
-#resources:
-#  limits:
-#    cpu: 100m
-#    memory: 128Mi
-#  requests:
-#    cpu: 100m
-#    memory: 128Mi
-
 probe:
+  # Port (name or number) of the liveness and readiness probes. Default http-app (container.port); for another
+  # port, use the name of an item of container.extra.ports (e.g. an actuator on its own port).
+  port: http-app
   path: "/"
   timeoutSeconds: 10
   periodSeconds: 10
@@ -79,7 +74,8 @@ probe:
   startupProbe:
     enabled: true
     path: "/"
-    port: http-app
+    # port: empty = probe.port
+    port: ""
     timeoutSeconds: 10
     periodSeconds: 10
     successThreshold: 1
@@ -356,12 +352,12 @@ httpRoute:
   #           - path:
   #               value: /admin
 
+# Default: only a CPU request of 10m. The values of the release are merged with this one, so requests.cpu stays
+# 10m unless the release sets it; to have no CPU request, set requests.cpu: null. With autoscaling by CPU
+# (utilizationPercentage, relative to the request), set the real CPU request of the app.
 resources:
-  {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  requests:
+    cpu: 10m
   # limits:
   #   cpu: 100m
   #   memory: 128Mi

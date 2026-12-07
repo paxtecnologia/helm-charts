@@ -27,6 +27,40 @@ container:
 
 Os nomes vêm do **release**, não do chart: com o release `edi-x`, o Deployment/CronJob, o Service, a ServiceAccount, o `SecretProviderClass` etc. se chamam `edi-x`, e os labels `app.kubernetes.io/name` e `app` (Kiali) também são `edi-x`. `nameOverride` troca o nome base (recursos `<release>-<nameOverride>`, a não ser que o release já contenha o nome) e `fullnameOverride` troca o nome dos recursos inteiro.
 
+## Recursos (`resources`)
+
+O padrão é só um request de CPU de `10m`; cada release define o que precisa. O Helm mescla os values do release com os do chart, então `requests.cpu` continua `10m` enquanto o release não definir outro valor. Para não ter request de CPU, use `requests.cpu: null`.
+
+```yaml
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 512Mi
+```
+
+Com `autoscaling` por CPU (`utilizationPercentage`), o percentual é sobre o request: defina o request real da aplicação, senão o HPA escala cedo demais.
+
+## Probes (`probe`)
+
+Liveness e readiness usam `probe.port` (padrão `http-app`, a porta de `container.port`). O startupProbe usa `probe.startupProbe.port` e, se vazio, `probe.port`. Para checar uma porta separada (por exemplo, um actuator em porta própria), declare a porta em `container.extra.ports` e aponte as probes para o nome dela:
+
+```yaml
+container:
+  port: 8080
+  extra:
+    ports:
+      - name: http-mgmt
+        port: 8081
+probe:
+  port: http-mgmt
+  liveness: /actuator/health/liveness
+  readiness: /actuator/health/readiness
+  startupProbe:
+    path: /actuator/health/liveness
+```
+
 ## Migrar do `ms-generic`
 
 Os values são os mesmos (`kind` padrão é `Deployment`). No `ms-generic` os recursos se chamavam `<release>-ms-generic`, com o label `app.kubernetes.io/name: ms-generic` no seletor do Deployment (imutável). Para migrar um app que já existe sem mudar nada, use **`nameOverride: ms-generic`**: nomes, seletor e labels continuam iguais e o Deployment é atualizado no lugar. Sem ele, os recursos passam a se chamar `<release>`: o Helm cria os novos e apaga os antigos no mesmo deploy, e o que referencia o Service pelo nome (rotas, outros apps) precisa mudar junto.
