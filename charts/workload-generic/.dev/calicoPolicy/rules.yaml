@@ -1,0 +1,27 @@
+# Rules of the release (calicoPolicy.rules): one Calico NetworkPolicy allow-rules-<fullname> for the pods of the
+# release, the items go as is to spec.egress / spec.ingress. Render the v3 form with
+# --api-versions projectcalico.org/v3/NetworkPolicy (or calicoPolicy.apiVersion).
+kind: CronJob
+cronJob:
+  schedule: "*/15 * * * *"
+calicoPolicy:
+  apiVersion: projectcalico.org/v3
+  rules:
+    egress:
+      - action: Allow
+        protocol: TCP
+        destination:
+          nets: [0.0.0.0/0]
+          ports: [443]
+      - action: Allow
+        protocol: TCP
+        destination:
+          nets: [10.0.0.10/32]
+          ports: [5432]
+    ingress:
+      - action: Allow
+        protocol: TCP
+        source:
+          namespaceSelector: kubernetes.io/metadata.name == "gateway"
+        destination:
+          ports: [8080]

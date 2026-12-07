@@ -137,6 +137,24 @@ Sem cluster (`helm template` sem `--kube-context`/`--api-versions`), usa `crd.pr
 - `calicoPolicy.ingress`: entrada vinda dos namespaces com o label `calico.policy/<name>.<namespace>: allow-ingress`.
 - `calicoPolicy.egress`: no `projectcalico.org/v3`, saída para os namespaces com o label `calico.policy/<name>.<namespace>: allow-egress`. No `crd.projectcalico.org/v1` a regra continua como era (`source` numa regra de egress, que é o próprio pod), para não mudar o comportamento dos clusters existentes.
 
+
+### Regras do próprio release (`calicoPolicy.rules`)
+
+Para o que o `ingress`/`egress` por label de namespace não cobre, como saída para a internet ou para um IP e porta fora do cluster: as regras de `calicoPolicy.rules.egress` e `calicoPolicy.rules.ingress` vão **como estão** para o `spec` de uma `NetworkPolicy` do Calico, `allow-rules-<fullname>`, no namespace do release. O `types` sai das listas preenchidas, e o selector padrão pega só os pods do release (`app.kubernetes.io/instance` e `app.kubernetes.io/name`), trocável por `calicoPolicy.rules.selector`. Vale para `Deployment` e `CronJob`, e a API (v1 ou v3) segue o `calicoPolicy.apiVersion`.
+
+```yaml
+calicoPolicy:
+  rules:
+    egress:
+      - action: Allow          # HTTPS para qualquer destino
+        protocol: TCP
+        destination:
+          nets: [0.0.0.0/0]
+          ports: [443]
+```
+
+Com sidecar do Istio, o tráfego sai com o IP do pod, então a mesma regra vale. Mais exemplos: [`.dev/calicoPolicy/rules.yaml`](.dev/calicoPolicy/rules.yaml).
+
 ## Secrets de cofre externo como arquivo (`secretProviderClass`)
 
 Monta segredos de um cofre externo (ex.: AWS Secrets Manager) como **arquivos** no pod, pelo Secrets Store CSI Driver. Exige o driver e o provider no cluster (no EKS, o add-on `aws-secrets-store-csi-driver-provider`). Sem `env`, **nenhum Secret do Kubernetes é criado**. Exemplos de todos os modos: [`.dev/secretProviderClass/aws.yaml`](.dev/secretProviderClass/aws.yaml).
