@@ -17,9 +17,56 @@ Em cada regra: `matches` aceita, além de `path` (padrão `PathPrefix` `/`), qua
 A API é escolhida pelo cluster (`calicoPolicy.apiVersion` vazio):
 
 - cluster que serve `crd.projectcalico.org/v1` (os EKS existentes): `crd.projectcalico.org/v1`, **exatamente como antes**, para um upgrade não trocar o grupo de uma policy que já existe;
-- senão, `projectcalico.org/v3` (Calico com CRDs nativas v3, ex.: `fiorde-general`).
+- senão, `projectcalico.org/v3` (Calico com CRDs nativas v3).
 
 Sem cluster (`helm template` sem `--kube-context`/`--api-versions`), usa `crd.projectcalico.org/v1`. Para forçar, defina `calicoPolicy.apiVersion`.
 
 - `calicoPolicy.ingress`: entrada vinda dos namespaces com o label `calico.policy/<name>.<namespace>: allow-ingress`.
 - `calicoPolicy.egress`: no `projectcalico.org/v3`, saída para os namespaces com o label `calico.policy/<name>.<namespace>: allow-egress`. No `crd.projectcalico.org/v1` a regra continua como era (`source` numa regra de egress, que é o próprio pod), para não mudar o comportamento dos clusters existentes.
+
+## Secrets de cofre externo como arquivo (`secretProviderClass`) — 1.4.0
+
+Monta segredos de um cofre externo (ex.: AWS Secrets Manager) como **arquivos** no pod, pelo Secrets Store CSI Driver. Exige o driver e o provider no cluster (no EKS, o add-on `aws-secrets-store-csi-driver-provider`). Sem `env`, **nenhum Secret do Kubernetes é criado**. Reescrito na 1.4.0: o formato anterior (`itens`, `secretObjects` gerado sempre e `envFrom`) não era usado e saiu. Exemplos de todos os modos: [`.dev/secretProviderClass/aws.yaml`](.dev/secretProviderClass/aws.yaml).
+
+- Um `SecretProviderClass` por release, com o nome `<fullname>`.
+- `parameters` vai para o provider do jeito que está. Na AWS com Pod Identity: `region` e `usePodIdentity: "true"`. A permissão vem da associação de Pod Identity da ServiceAccount do chart (`serviceAccount.name`), sem anotação.
+- `objects` vai para o provider do jeito que está (`objectName`, `objectType`, `objectAlias`, `jmesPath`…), mais o nosso `destPath`.
+- `mountPath` (padrão `/mnt/secrets-store`): diretório com todos os objetos. Com `""`, o diretório não é montado.
+- `destPath`: monta só aquele objeto, com `subPath`, no caminho exato, sem esconder o resto do diretório da imagem. O nome do arquivo é o `objectAlias`, ou o `objectName` com `/` trocado por `_`, então use `objectAlias`.
+- **Secret com N arquivos: um objeto só, com `jmesPath`.** O provider lê cada objeto uma vez. Repetir o mesmo `objectName` N vezes faz N leituras no cofre. O certo é guardar a secret como JSON, com uma chave por arquivo, e quebrar com `jmesPath` (1 leitura, N arquivos). Cada entrada do `jmesPath` também aceita `destPath`. O valor de cada chave precisa ser texto (XML e YAML funcionam, escapados no JSON); binário não serve por esse caminho.
+- **Variável de ambiente, para app que não lê arquivo:** `env: <NOME>` num objeto ou numa entrada do `jmesPath`. O CSI driver copia aquele arquivo para o Secret do Kubernetes `<fullname>-spc` (o `secretObjects` é gerado pelo chart), e o container lê com `secretKeyRef`. Exige `syncSecret.enabled: true` no driver (no add-on, o bloco `secrets-store-csi-driver`). O Secret só é criado quando o pod monta o volume. `env` e `destPath` podem ser usados juntos.
+- Os arquivos são lidos quando o pod sobe. Um valor novo no cofre só entra quando o pod reinicia. Uma mudança no `secretProviderClass` reinicia os pods sozinha (annotation `checksum/secret-provider-class`).
+
+```yaml
+secretProviderClass:
+  enabled: true
+  parameters:
+    region: us-east-1
+    usePodIdentity: "true"
+  objects:
+    - objectName: my-app/config-xml
+      objectType: secretsmanager
+      objectAlias: config.xml
+      destPath: /opt/app/conf/config.xml
+```
+
+Secret com N arquivos (1 leitura no cofre), com o valor `{"config_xml": "<...>", "application_yaml": "..."}`:
+
+```yaml
+secretProviderClass:
+  enabled: true
+  parameters:
+    region: us-east-1
+    usePodIdentity: "true"
+  objects:
+    - objectName: my-app/configs
+      objectType: secretsmanager
+      objectAlias: configs.json          # o JSON inteiro também vira arquivo
+      jmesPath:
+        - path: config_xml
+          objectAlias: config.xml
+          destPath: /opt/app/conf/config.xml
+        - path: application_yaml
+          objectAlias: application.yaml
+          destPath: /opt/app/application.yaml
+```

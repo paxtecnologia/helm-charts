@@ -145,18 +145,43 @@ initContainers:
     image: "paxtecnologia/net-tools:v1"
   extra: []
 
+# Secrets of an external store (e.g. AWS Secrets Manager) mounted as files by the Secrets Store CSI Driver.
+# One SecretProviderClass per release, named <fullname>. The files are read when the pod starts: a new value in
+# the store needs a pod restart. Examples of every mode: .dev/secretProviderClass/aws.yaml.
+# "env: <NAME>" on an object or a jmesPath entry also gives it as an environment variable: the CSI driver copies
+# the file to the Kubernetes Secret <fullname>-spc (needs syncSecret.enabled in the driver) and the container
+# reads it with secretKeyRef. Without env, no Kubernetes Secret is created.
 secretProviderClass:
   enabled: false
-  list:
-    []
-    # provider: "type"
-    # properties: []
-    #   - key: "key"
-    #     objectName: "objectName"
-    #     objectType: "objectType"
-    #   - key: "key"
-    #     objectName: "objectName"
-    #     objectType: "objectType"
+  provider: aws
+  # Provider parameters, as is (besides "objects"). AWS with EKS Pod Identity:
+  parameters: {}
+  # parameters:
+  #   region: us-east-1
+  #   usePodIdentity: "true"
+  # Directory with every object as a file ("" = do not mount the directory, only the destPath files).
+  mountPath: /mnt/secrets-store
+  # Provider objects, as is (objectName, objectType, objectAlias, jmesPath...), plus destPath (ours): mount
+  # this object alone at this exact path (subPath), without hiding the other files of the directory.
+  # The file name is objectAlias, otherwise objectName with "/" replaced by "_": set objectAlias.
+  # Each object is read once from the store. A secret with N files: ONE object with a JSON value (one key per
+  # file) and jmesPath, never the same objectName N times (N reads). jmesPath entries also take destPath.
+  objects: []
+  # objects:
+  #   - objectName: my-app/config-xml
+  #     objectType: secretsmanager
+  #     objectAlias: config.xml
+  #     destPath: /opt/app/conf/config.xml
+  #   - objectName: my-app/configs    # {"config_xml": "<...>", "application_yaml": "..."}
+  #     objectType: secretsmanager
+  #     objectAlias: configs.json
+  #     jmesPath:
+  #       - path: config_xml
+  #         objectAlias: config.xml
+  #         destPath: /opt/app/conf/config.xml
+  #       - path: application_yaml
+  #         objectAlias: application.yaml
+  #         destPath: /opt/app/application.yaml
 
 serviceAccount:
   # Specifies whether a service account should be created
@@ -335,7 +360,7 @@ commonLabels: {}
 
 calicoPolicy:
   # API of the Calico NetworkPolicy. Empty: crd.projectcalico.org/v1 when the cluster serves it (existing clusters),
-  # otherwise projectcalico.org/v3 (Calico with native v3 CRDs, e.g. fiorde-general). Set it to force one.
+  # otherwise projectcalico.org/v3 (Calico with native v3 CRDs). Set it to force one.
   apiVersion: ""
   # Ingress from namespaces labeled calico.policy/<name>.<namespace>: allow-ingress.
   ingress:

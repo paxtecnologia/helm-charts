@@ -28,9 +28,15 @@ spec:
     matchLabels: {{- include "common.labels.matchLabels" $ | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
+      {{- if or .Values.podAnnotations .Values.secretProviderClass.enabled }}
       annotations:
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.secretProviderClass.enabled }}
+        {{- /* the CSI volume is mounted only at pod start: restart the pods when the class changes */}}
+        checksum/secret-provider-class: {{ include (print $.Template.BasePath "/secretProviderClass.yaml") . | sha256sum }}
+        {{- end }}
       {{- end }}
       labels: {{- include "common.labels.standard" . | nindent 8 }}
         {{- include "ms-generic.labels.AppVersion" $ | nindent 8 }}
@@ -82,18 +88,21 @@ spec:
           {{- if .Values.env.enabled }}
             {{- toYaml .Values.env.data | nindent 12 }}
           {{- end }}
+          {{- if .Values.secretProviderClass.enabled }}
+          {{- range (include "ms-generic.secretProviderClass.envList" . | fromYamlArray) }}
+            - name: {{ .env }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "ms-generic.names.secretProviderClass.secretName" $ }}
+                  key: {{ .env }}
+          {{- end }}
+          {{- end }}
 
-          {{- if or .Values.secret.enabled .Values.configMap.enabled .Values.envFrom.existingConfigMaps.enabled .Values.envFrom.existingSecrets.enabled  .Values.secretProviderClass.enabled  }}
+          {{- if or .Values.secret.enabled .Values.configMap.enabled .Values.envFrom.existingConfigMaps.enabled .Values.envFrom.existingSecrets.enabled }}
           envFrom:
             {{- if .Values.secret.enabled }}
-            - secretRef: 
+            - secretRef:
                 name: {{ template "common.names.fullname" $ }}-helm
-            {{- end }}
-            {{- if .Values.secretProviderClass.enabled }}
-            {{- range .Values.secretProviderClass.itens }}
-            - secretRef: 
-                name: {{ include "ms-generic.names.secretProviderClass.secretName.name" ( dict "provider" .provider "context" $)  }}
-            {{- end }}
             {{- end }}
             {{- if .Values.configMap.enabled }}
             - configMapRef:
@@ -165,10 +174,26 @@ spec:
               readOnly: true
             {{- end }}
             {{- if .Values.secretProviderClass.enabled }}
-            {{- range .Values.secretProviderClass.itens }}
-            - name: secrets-store-inline-{{ .provider }}
-              mountPath: {{ default "/mnt/secrets-store" .mountPath }}
+            {{- if .Values.secretProviderClass.mountPath }}
+            - name: secrets-store
+              mountPath: {{ .Values.secretProviderClass.mountPath }}
               readOnly: true
+            {{- end }}
+            {{- range .Values.secretProviderClass.objects }}
+            {{- if .destPath }}
+            - name: secrets-store
+              mountPath: {{ .destPath }}
+              subPath: {{ include "ms-generic.secretProviderClass.fileName" . }}
+              readOnly: true
+            {{- end }}
+            {{- range .jmesPath }}
+            {{- if .destPath }}
+            - name: secrets-store
+              mountPath: {{ .destPath }}
+              subPath: {{ .objectAlias }}
+              readOnly: true
+            {{- end }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if .Values.containers.volumeMounts.extra.enabled }}
@@ -227,14 +252,12 @@ spec:
           {{- end }}  
         {{- end }}
         {{- if .Values.secretProviderClass.enabled }}
-        {{- range .Values.secretProviderClass.itens }}
-        - name: secrets-store-inline-{{ .provider }}
+        - name: secrets-store
           csi:
             driver: secrets-store.csi.k8s.io
             readOnly: true
             volumeAttributes:
-              secretProviderClass: {{ include "ms-generic.names.secretProviderClass.name" ( dict "provider" .provider "context" $)  }} 
-        {{- end }}
+              secretProviderClass: {{ include "ms-generic.names.secretProviderClass.name" . }}
         {{- end }}
         {{- with .Values.volumes.extra.data }}
            {{- toYaml . | nindent 8 }}
