@@ -415,3 +415,29 @@ calicoPolicy:
   # crd.projectcalico.org/v1 form is kept as before).
   egress:
     enabled: false
+  # Rules of this release, as is in the spec of one Calico NetworkPolicy allow-rules-<fullname> (namespace of the
+  # release), e.g. egress to the internet or to an IP/port outside the cluster, or ingress from a namespace.
+  # selector: empty = the pods of this release (app.kubernetes.io/instance and app.kubernetes.io/name).
+  rules:
+    selector: ""
+    egress: []
+    ingress: []
+  # rules:
+  #   egress:
+  #     - action: Allow                 # HTTPS to anywhere
+  #       protocol: TCP
+  #       destination:
+  #         nets: [0.0.0.0/0]
+  #         ports: [443]
+  #     - action: Allow                 # a database outside the cluster
+  #       protocol: TCP
+  #       destination:
+  #         nets: [10.0.0.10/32]
+  #         ports: [5432]
+  #   ingress:
+  #     - action: Allow                 # from the pods of a gateway namespace
+  #       protocol: TCP
+  #       source:
+  #         namespaceSelector: kubernetes.io/metadata.name == "gateway"
+  #       destination:
+  #         ports: [8080]

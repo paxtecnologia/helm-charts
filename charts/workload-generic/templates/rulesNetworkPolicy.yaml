@@ -1,0 +1,30 @@
+{{- include "workload-generic.useReleaseName" . }}
+{{- $rules := .Values.calicoPolicy.rules }}
+{{- if and $rules (or $rules.egress $rules.ingress) }}
+{{- /* Rules of this release (e.g. egress to the internet or to an IP/port outside the cluster): the items of
+       calicoPolicy.rules.egress / .ingress go as is to the Calico NetworkPolicy, in the namespace of the release,
+       for the pods of the release (or calicoPolicy.rules.selector). */}}
+{{- $defaultSelector := printf "app.kubernetes.io/instance == '%s' && app.kubernetes.io/name == '%s'" .Release.Name (include "common.names.name" .) }}
+---
+apiVersion: {{ include "workload-generic.calico.apiVersion" . }}
+kind: NetworkPolicy
+metadata:
+  name: allow-rules-{{ template "common.names.fullname" . }}
+  namespace: {{ template "common.names.namespace" . }}
+  labels: {{- include "common.labels.standard" . | nindent 4 }}
+spec:
+  selector: {{ default $defaultSelector $rules.selector | quote }}
+  types:
+    {{- if $rules.ingress }}
+    - Ingress
+    {{- end }}
+    {{- if $rules.egress }}
+    - Egress
+    {{- end }}
+  {{- with $rules.ingress }}
+  ingress: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $rules.egress }}
+  egress: {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
