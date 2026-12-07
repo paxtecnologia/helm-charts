@@ -2,7 +2,17 @@
 Expand the name of the chart.
 */}}
 {{- define "workload-generic.name" -}}
-{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
+{{- default .Release.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
+Names come from the release, not from the chart: nameOverride defaults to the release name, so every helper of
+the common chart (common.names.name, common.names.fullname, common.labels.*) gives <release> instead of
+<release>-workload-generic, and app.kubernetes.io/name / app (Kiali) are the release. Included at the top of every
+template (the order the templates are rendered in is not guaranteed); it only fills nameOverride when empty.
+*/}}
+{{- define "workload-generic.useReleaseName" -}}
+{{- $_ := set .Values "nameOverride" (include "workload-generic.name" .) -}}
 {{- end }}
 
 {{/*

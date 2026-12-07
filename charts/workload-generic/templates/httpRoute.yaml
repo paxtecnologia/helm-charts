@@ -1,3 +1,4 @@
+{{- include "workload-generic.useReleaseName" . }}
 {{- if eq .Values.kind "Deployment" }}
 {{- /*
 Gateway API HTTPRoute(s) to the Service of this chart.

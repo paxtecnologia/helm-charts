@@ -1,3 +1,4 @@
+{{- include "workload-generic.useReleaseName" . }}
 {{- if .Values.calicoPolicy.ingress.enabled }}
 ---
 apiVersion: {{ include "workload-generic.calico.apiVersion" . }}

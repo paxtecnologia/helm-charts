@@ -1,3 +1,4 @@
+{{- include "workload-generic.useReleaseName" . }}
 {{- if eq .Values.kind "CronJob" }}
 apiVersion: batch/v1
 kind: CronJob

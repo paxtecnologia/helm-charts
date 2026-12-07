@@ -1,3 +1,4 @@
+{{- include "workload-generic.useReleaseName" . }}
 {{- if .Values.volumes.persistentVolumeClaim.enabled }}
 {{- range $item := .Values.volumes.persistentVolumeClaim.itens }}
   {{- if not $item.existingClaim }}
