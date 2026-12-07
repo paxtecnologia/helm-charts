@@ -1,0 +1,17 @@
+# Probes on a port of their own (e.g. an actuator on management.server.port): declare the port in
+# container.extra.ports and point probe.port to its name. startupProbe.port empty = probe.port.
+container:
+  port: 8080
+  extra:
+    ports:
+      - name: http-mgmt
+        port: 8081
+probe:
+  port: http-mgmt
+  liveness: /actuator/health/liveness
+  readiness: /actuator/health/readiness
+  startupProbe:
+    path: /actuator/health/liveness
+resources:
+  requests:
+    memory: 256Mi
