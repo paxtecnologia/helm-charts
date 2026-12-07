@@ -164,6 +164,19 @@ entries:
     version: 1.0.23
   ms-generic:
   - apiVersion: v2
+    created: "2026-12-07T17:06:40.725229485Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      version: 2.*
+    description: A Helm chart for Kubernetes
+    digest: b0287b27d60cad94667057ef6fd0d84e26aa2fce461d82baeffe91b20d3520f9
+    name: ms-generic
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/ms-generic-1.4.0/ms-generic-1.4.0.tgz
+    version: 1.4.0
+  - apiVersion: v2
     created: "2026-12-04T13:04:38.456205213Z"
     dependencies:
     - name: common
@@ -1225,4 +1238,4 @@ entries:
     urls:
     - https://github.com/paxtecnologia/helm-charts/releases/download/stk-fluent-bit-loki-s3-0.1.40/stk-fluent-bit-loki-s3-0.1.40.tgz
     version: 0.1.40
-generated: "2026-12-04T13:04:38.456363276Z"
+generated: "2026-12-07T17:06:40.725366582Z"
