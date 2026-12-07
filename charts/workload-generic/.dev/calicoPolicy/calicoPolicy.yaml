@@ -1,0 +1,8 @@
+# Calico NetworkPolicy (1.3.0): crd.projectcalico.org/v1 when the cluster serves it, otherwise projectcalico.org/v3.
+# To render the v3 form: add --api-versions projectcalico.org/v3/NetworkPolicy to helm template (without a cluster
+# it falls back to crd.projectcalico.org/v1), or set calicoPolicy.apiVersion.
+calicoPolicy:
+  ingress:
+    enabled: true
+  egress:
+    enabled: true

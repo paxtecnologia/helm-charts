@@ -1,0 +1,81 @@
+{{- if eq .Values.kind "Deployment" }}
+{{- /*
+Gateway API HTTPRoute(s) to the Service of this chart.
+Two forms (both can be used together):
+- single route (original form): httpRoute.enabled + httpRoute.parentRefs/hostnames/rules at the top level;
+- several routes: httpRoute.items, one HTTPRoute per item (e.g. one per gateway class), like ingress.items.
+Each match renders path (default PathPrefix /) plus any other Gateway API match field as is (headers, queryParams,
+method). backendRefs always point to the Service of this chart.
+*/ -}}
+{{- $routes := list }}
+{{- if .Values.httpRoute.enabled }}
+{{- $routes = append $routes (dict "single" true "annotations" .Values.httpRoute.annotations "parentRefs" .Values.httpRoute.parentRefs "hostnames" .Values.httpRoute.hostnames "rules" .Values.httpRoute.rules) }}
+{{- end }}
+{{- range .Values.httpRoute.items }}
+{{- $routes = append $routes . }}
+{{- end }}
+{{- range $route := $routes }}
+{{- $annotations := merge (deepCopy (default dict $route.annotations)) (default dict $.Values.httpRoute.commonAnnotations) }}
+{{- $suffix := "" }}
+{{- if not $route.single }}
+{{- $suffix = default (index (default (list (dict)) $route.parentRefs) 0).name $route.nameSuffix }}
+{{- if not $suffix }}
+{{- fail "httpRoute.items[]: set nameSuffix or parentRefs[0].name (used in the HTTPRoute name)" }}
+{{- end }}
+{{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  {{- if $route.nameOverride }}
+  name: {{ $route.nameOverride }}
+  {{- else if $.Values.httpRoute.appendNamespace }}
+  name: {{ template "common.names.fullname" $ }}-{{ template "common.names.namespace" $ }}{{- if $suffix }}-{{ $suffix }}{{- end }}
+  {{- else }}
+  name: {{ template "common.names.fullname" $ }}{{- if $suffix }}-{{ $suffix }}{{- end }}
+  {{- end }}
+  namespace: {{ template "common.names.namespace" $ }}
+  labels: {{- include "common.labels.standard" $ | nindent 4 }}
+  {{- include "workload-generic.labels.AppVersion" $ | nindent 4 }}
+  {{- include "workload-generic.labels.kiali" $ | nindent 4 }}
+  {{- if $annotations }}
+  annotations:
+    {{- toYaml $annotations | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $route.parentRefs }}
+  parentRefs:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if $route.hostnames }}
+  hostnames:
+    {{- range $route.hostnames }}
+    - {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  rules:
+    {{- range $route.rules }}
+    - matches:
+        {{- range .matches }}
+        - path:
+            type: {{ (default dict .path).type | default "PathPrefix" }}
+            value: {{ (default dict .path).value | default "/" }}
+          {{- with (omit . "path") }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
+        {{- end }}
+      {{- with .filters }}
+      filters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .timeouts }}
+      timeouts:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      backendRefs:
+        - name: {{ template "workload-generic.names.service.name" $ }}
+          port: {{ include "workload-generic.names.service.port" $ }}
+    {{- end }}
+{{- end }}
+
+{{- end }}

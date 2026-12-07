@@ -1,0 +1,6 @@
+dependencies:
+- name: common
+  repository: https://charts.bitnami.com/bitnami
+  version: 2.41.0
+digest: sha256:d38f362599ecfca2c3feee2029e021a9a49fd57ac16a66f362d566caf513ba17
+generated: "2026-08-28T11:52:39.721239287-03:00"

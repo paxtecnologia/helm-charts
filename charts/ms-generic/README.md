@@ -1,3 +1,5 @@
+> **Depreciado.** Use o [`workload-generic`](../workload-generic/README.md) com `kind: Deployment` (padrão): os values são os mesmos, e com `nameOverride: ms-generic` os nomes e o seletor dos recursos continuam iguais. Este chart continua publicado para os releases que já existem, sem features novas.
+
 ## Como testar para desenvolver
 
 ```shell

@@ -1,0 +1,22 @@
+ingress:
+  enabled: true
+  commonAnnotations:
+    example.com/common: "true"
+  items:
+    - className: nginx
+      hosts:
+        - host: app.example.com
+          paths:
+            - path: /
+              pathType: Prefix
+    - className: alb
+      annotations:
+        alb.ingress.kubernetes.io/scheme: internal
+      hosts:
+        - host: app-alb.example.com
+          paths:
+            - path: /api          # no pathType: Prefix
+      tls:
+        - secretName: app-alb-tls
+          hosts:
+            - app-alb.example.com

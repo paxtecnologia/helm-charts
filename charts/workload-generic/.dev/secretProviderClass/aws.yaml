@@ -1,0 +1,64 @@
+# secretProviderClass with AWS Secrets Manager and EKS Pod Identity.
+#
+# Two modes, chosen per secret (they can be mixed in the same app):
+#
+#   1. One secret = one file: the value of the secret is the content of the file (e.g. the plain XML).
+#      objectName + objectAlias (file name) + destPath (where the file goes in the container).
+#
+#   2. One secret = N files: the value of the secret is a JSON with one key per file. The same single object
+#      with jmesPath, one entry per key, each with its objectAlias + destPath. The secret is read ONCE from
+#      Secrets Manager. Never repeat the same objectName N times: that is N reads.
+#      The value of each key must be text (XML, YAML... escaped in the JSON); binary files do not fit here.
+#
+# In both modes every file is also in the directory mountPath (default /mnt/secrets-store; "" = not mounted).
+#
+# Environment variable (app that cannot read a file): "env: <NAME>" on an object or a jmesPath entry. The CSI
+# driver copies that file to the Kubernetes Secret <fullname>-spc (secretObjects; the driver needs
+# syncSecret.enabled) and the container reads it with secretKeyRef. env and destPath can be used together.
+#
+# destPath and env are ours: they are removed before the objects go to the provider.
+secretProviderClass:
+  enabled: true
+  provider: aws
+  parameters:
+    region: us-east-1
+    usePodIdentity: true
+  objects:
+    # Mode 1: one secret = one file -> /opt/app/conf/config.xml
+    - objectName: my-app/config-xml
+      objectType: secretsmanager
+      objectAlias: config.xml
+      destPath: /opt/app/conf/config.xml
+
+    # Mode 1 without destPath: only in the directory, as /mnt/secrets-store/my-app_token
+    # (no objectAlias: the file name is objectName with "/" replaced by "_"), and as the variable API_TOKEN
+    - objectName: my-app/token
+      objectType: secretsmanager
+      env: API_TOKEN
+
+    # Mode 2 as environment variables only: {"user": "...", "password": "..."} -> DB_USER and DB_PASSWORD
+    - objectName: my-app/db
+      objectType: secretsmanager
+      objectAlias: db.json
+      jmesPath:
+        - path: user
+          objectAlias: db-user
+          env: DB_USER
+        - path: password
+          objectAlias: db-password
+          env: DB_PASSWORD
+
+    # Mode 2: one secret = N files, read once.
+    # Value of the secret: {"config_xml": "<...>", "application_yaml": "...", "other": "..."}
+    - objectName: my-app/configs
+      objectType: secretsmanager
+      objectAlias: configs.json        # the whole JSON is a file too (in the directory)
+      jmesPath:
+        - path: config_xml             # key of the JSON
+          objectAlias: config2.xml     # file name
+          destPath: /opt/app/conf/config2.xml
+        - path: application_yaml
+          objectAlias: application.yaml
+          destPath: /opt/app/application.yaml
+        - path: other                  # no destPath: only in the directory
+          objectAlias: other.txt

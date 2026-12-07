@@ -1,0 +1,50 @@
+# Several routes (1.3.0): one HTTPRoute per item, plus commonAnnotations on all of them.
+httpRoute:
+  commonAnnotations:
+    example.com/owner: infra
+  items:
+    # Name: <fullname>[-<namespace>]-general (nameSuffix defaults to parentRefs[0].name).
+    - parentRefs:
+        - name: general
+          namespace: l1-gw-istio
+      hostnames:
+        - api.example.com
+      rules:
+        - matches:
+            - path:
+                value: /api
+              headers:
+                - name: x-version
+                  value: v2
+              method: GET
+            - path:
+                type: Exact
+                value: /health
+              queryParams:
+                - name: full
+                  value: "true"
+          timeouts:
+            request: 30s
+    # Name from nameSuffix; per-route annotations win over commonAnnotations.
+    - nameSuffix: interno
+      parentRefs:
+        - name: infra
+          namespace: l1-gw-istio
+      hostnames:
+        - app.infra.example.com
+      annotations:
+        example.com/owner: override
+      rules:
+        - matches:
+            - path:
+                type: Exact
+                value: /admin
+    # Name replaced by nameOverride.
+    - nameOverride: custom-route-name
+      parentRefs:
+        - name: infra
+          namespace: l1-gw-istio
+      rules:
+        - matches:
+            - path:
+                value: /

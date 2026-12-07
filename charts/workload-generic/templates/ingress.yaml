@@ -1,0 +1,57 @@
+{{- if eq .Values.kind "Deployment" }}
+{{- if .Values.ingress.enabled -}}
+{{- $fullName := include "workload-generic.fullname" . -}}
+{{- range .Values.ingress.items }}
+---
+{{- $annotations := merge (default dict .annotations) (default dict $.Values.ingress.commonAnnotations) }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  {{- if .ingressNameOverride }}
+  name: {{ .ingressNameOverride }}
+  {{- else if $.Values.ingress.appendNamespace }}
+  name: {{ template "common.names.fullname" $ }}-{{ template "common.names.namespace" $ }}{{- if .className }}-{{ .className }}{{- end }}
+  {{- else }}
+  name: {{ template "common.names.fullname" $ }}{{- if .className }}-{{ .className }}{{- end }}
+  {{- end }}
+  namespace: {{ template "common.names.namespace" $ }}
+  labels: {{- include "common.labels.standard" $ | nindent 4 }}
+  {{- include "workload-generic.labels.AppVersion" $ | nindent 4 }}
+  {{- include "workload-generic.labels.kiali" $ | nindent 4 }}
+  {{- if $annotations }}
+  annotations:
+    {{- toYaml $annotations | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .className }}
+  ingressClassName: {{ .className }}
+  {{- end }}
+  {{- if .tls }}
+  tls:
+    {{- range .tls }}
+    - hosts:
+        {{- range .hosts }}
+        - {{ . | quote }}
+        {{- end }}
+      secretName: {{ .secretName }}
+    {{- end }}
+  {{- end }}
+  rules:
+    {{- range .hosts }}
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          {{- range .paths }}
+          - path: {{ .path }}
+            pathType: {{ default "Prefix" .pathType }}
+            backend:
+              service:
+                name: {{ template "workload-generic.names.service.name" $ }}
+                port:
+                  number: {{ include "workload-generic.names.service.port" $ }}
+          {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}
+
+{{- end }}
