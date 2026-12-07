@@ -1,0 +1,5 @@
+configMap:
+  enabled: true
+  data:
+    LOG_LEVEL: info
+    WORKERS: 4
