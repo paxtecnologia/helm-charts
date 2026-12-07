@@ -404,6 +404,22 @@ affinity: {}
 
 commonLabels: {}
 
+# Egress restricted by DNS name (Istio), only for the pods of this release. Needs the Istio sidecar in the pods.
+# enabled: a Sidecar REGISTRY_ONLY with workloadSelector on the pods of the release (the other releases of the
+# namespace are not affected): the pods reach only the services of the cluster and the hosts below, one
+# ServiceEntry each (MESH_EXTERNAL, resolution DNS). protocol TLS (default) filters by SNI without opening the TLS.
+# The network itself still needs a Calico rule for the port (calicoPolicy.rules).
+istio:
+  egress:
+    enabled: false
+    hosts: []
+    # hosts:
+    #   - host: api.example.com
+    #     ports:
+    #       - number: 443
+    #         protocol: TLS
+    exportTo: ["."]
+
 calicoPolicy:
   # API of the Calico NetworkPolicy. Empty: crd.projectcalico.org/v1 when the cluster serves it (existing clusters),
   # otherwise projectcalico.org/v3 (Calico with native v3 CRDs). Set it to force one.

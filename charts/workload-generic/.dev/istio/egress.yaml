@@ -1,0 +1,33 @@
+# Egress restricted by DNS name: Calico opens TCP 443 to outside the private ranges (calicoPolicy.rules) and
+# Istio lets through only the hosts listed (Sidecar REGISTRY_ONLY for the pods of the release + ServiceEntry).
+kind: CronJob
+cronJob:
+  schedule: "0 * * * *"
+podLabels:
+  sidecar.istio.io/inject: "true"
+calicoPolicy:
+  apiVersion: projectcalico.org/v3
+  rules:
+    egress:
+      - action: Allow
+        protocol: TCP
+        destination:
+          nets: [0.0.0.0/0]
+          notNets: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+          ports: [443]
+istio:
+  egress:
+    enabled: true
+    hosts:
+      - host: api.example.com
+        ports:
+          - number: 443
+      - host: "*.cdn.example.net"
+        ports:
+          - number: 443
+      - host: files.example.org
+        ports:
+          - number: 443
+            protocol: TLS
+          - number: 80
+            protocol: HTTP
