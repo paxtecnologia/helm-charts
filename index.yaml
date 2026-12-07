@@ -1284,6 +1284,20 @@ entries:
     version: 0.1.40
   workload-generic:
   - apiVersion: v2
+    created: "2026-12-07T19:07:31.113582394Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      version: 2.*
+    description: Generic workload (Deployment or CronJob) with one pod definition;
+      replaces ms-generic and cron-job
+    digest: efa01d34a4225c0c10378e72b71ff99151510890270a1276ec434fc53762b5e8
+    name: workload-generic
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/workload-generic-0.3.0/workload-generic-0.3.0.tgz
+    version: 0.3.0
+  - apiVersion: v2
     created: "2026-12-07T17:44:03.394756491Z"
     dependencies:
     - name: common
@@ -1311,4 +1325,4 @@ entries:
     urls:
     - https://github.com/paxtecnologia/helm-charts/releases/download/workload-generic-0.1.0/workload-generic-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-07T17:44:03.394912145Z"
+generated: "2026-12-07T19:07:31.113657948Z"
