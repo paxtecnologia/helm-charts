@@ -26,8 +26,8 @@ appVersion: "1.16.0"
 dependencies:
 - name: base
   version: "1.30.*"
-  repository: "https://istio-release.storage.googleapis.com/charts"
+  repository: "https://blob.istio.io/istio-release/charts"
 - name: istiod
   version: "1.30.*"
-  repository: "https://istio-release.storage.googleapis.com/charts"
+  repository: "https://blob.istio.io/istio-release/charts"
   alias: istiod
