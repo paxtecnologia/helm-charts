@@ -2,10 +2,31 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-# What this chart deploys: Deployment (a service) or CronJob (a scheduled task). The pod (image, env, secrets,
-# volumes, scheduling...) is the same for both. Only for Deployment: Service, ServiceMonitor, Ingress, HTTPRoute,
-# HPA, probes and ports. Only for CronJob: the cronJob block.
+# What this chart deploys: Deployment (a service), StatefulSet (a service whose pods need a stable name, e.g.
+# servers that replicate among themselves) or CronJob (a scheduled task). The pod (image, env, secrets, volumes,
+# scheduling...) is the same for all. Only for Deployment and StatefulSet: Service, ServiceMonitor, Ingress,
+# HTTPRoute, HPA, probes and ports. Only for StatefulSet: the statefulSet block and the headless Service. Only for
+# CronJob: the cronJob block.
 kind: Deployment
+
+# Only with kind StatefulSet. serviceName is the headless Service <fullname>-headless (clusterIP None,
+# publishNotReadyAddresses true), created by the chart; the normal Service <fullname> stays, for the clients.
+# Pod DNS: <fullname>-<ordinal>.<fullname>-headless.<namespace>.svc (e.g. my-app-0.my-app-headless.my-ns.svc).
+statefulSet:
+  podManagementPolicy: Parallel   # Parallel: all pods at once; OrderedReady: one by one (0, 1, 2...)
+  updateStrategy:
+    type: RollingUpdate
+  revisionHistoryLimit: 5
+  # One PVC per pod (<template name>-<fullname>-<ordinal>); mount it with containers.volumeMounts.extra.
+  volumeClaimTemplates: []
+  # volumeClaimTemplates:
+  #   - metadata:
+  #       name: data
+  #     spec:
+  #       accessModes: [ReadWriteOnce]
+  #       resources:
+  #         requests:
+  #           storage: 1Gi
 
 # Only with kind CronJob (defaults of the former cron-job chart).
 cronJob:
