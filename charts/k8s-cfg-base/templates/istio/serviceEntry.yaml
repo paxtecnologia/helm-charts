@@ -1,0 +1,43 @@
+{{- /*
+ServiceEntry do Istio (networking.istio.io/v1) por namespace: registra no mesh destinos de fora do cluster
+(hosts, com curinga ou nao, e portas). Um recurso por namespace de cada chave de .Values.istio.serviceEntries.
+Sozinho nao bloqueia nada: com o mesh em ALLOW_ANY o trafego para hosts nao registrados continua saindo. Quem
+restringe e um Sidecar com outboundTrafficPolicy REGISTRY_ONLY (istio.sidecars).
+resolution: o que estiver no values; sem valor, NONE se algum host tiver curinga (o Istio nao aceita DNS com
+curinga) e DNS nos outros casos.
+*/ -}}
+{{- range $name, $byNamespace := .Values.istio.serviceEntries }}
+{{- range $namespace, $se := $byNamespace }}
+{{- $hosts := required (printf "istio.serviceEntries.%s.%s.hosts is required" $name $namespace) $se.hosts }}
+{{- $wildcard := false }}
+{{- range $hosts }}{{- if contains "*" . }}{{- $wildcard = true }}{{- end }}{{- end }}
+---
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  hosts:
+    {{- range $hosts }}
+    - {{ . | quote }}
+    {{- end }}
+  {{- with $se.addresses }}
+  addresses:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  ports:
+    {{- range (required (printf "istio.serviceEntries.%s.%s.ports is required" $name $namespace) $se.ports) }}
+    {{- $protocol := upper (default "TLS" .protocol) }}
+    - number: {{ required (printf "istio.serviceEntries.%s.%s.ports[].number is required" $name $namespace) .number }}
+      name: {{ default (printf "%s-%v" (lower $protocol) .number) .name }}
+      protocol: {{ $protocol }}
+    {{- end }}
+  location: {{ default "MESH_EXTERNAL" $se.location }}
+  resolution: {{ default (ternary "NONE" "DNS" $wildcard) $se.resolution }}
+  exportTo:
+    {{- toYaml (default (list ".") $se.exportTo) | nindent 4 }}
+{{- end }}
+{{- end }}

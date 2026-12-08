@@ -1,0 +1,31 @@
+{{- /*
+Sidecar do Istio (networking.istio.io/v1) por namespace: limita o que os pods do namespace enxergam no mesh e,
+com outboundTrafficPolicy REGISTRY_ONLY, bloqueia a saida para o que nao estiver registrado (Services do cluster
+e ServiceEntry). Um recurso por namespace de cada chave de .Values.istio.sidecars.
+Sem workloadSelector vale para o namespace inteiro (o Istio aceita so um desses por namespace); um Sidecar com
+workloadSelector (ex.: o do workload-generic, istio.egress) vale no lugar dele para os pods que seleciona.
+egressHosts: padrao todos os hosts de todos os namespaces (todos os Services do cluster e os ServiceEntry exportados para o namespace); com
+REGISTRY_ONLY so sai o que estiver registrado.
+*/ -}}
+{{- range $name, $byNamespace := .Values.istio.sidecars }}
+{{- range $namespace, $sc := $byNamespace }}
+---
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  {{- with $sc.workloadSelector }}
+  workloadSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  egress:
+    - hosts:
+        {{- toYaml (default (list "*/*") $sc.egressHosts) | nindent 8 }}
+  outboundTrafficPolicy:
+    mode: {{ default "REGISTRY_ONLY" $sc.outboundTrafficPolicy }}
+{{- end }}
+{{- end }}

@@ -42,6 +42,35 @@ securityGroupPolicies: {}
   #       - sg-XXXXXXXX           # SG da aplicacao
   #       - sg-YYYYYYYY           # SG do cluster (DNS, probes, mesh); o SG do pod substitui o do node
 
+istio:
+  serviceEntries: {}
+    # ServiceEntry (networking.istio.io/v1) por namespace: destinos de fora do cluster no registro do mesh.
+    # Sozinho nao bloqueia nada; quem bloqueia e o Sidecar com REGISTRY_ONLY (istio.sidecars).
+    # NOME_DO_SERVICEENTRY:
+    #   NOME_DA_NAMESPACE:
+    #     hosts:                    # obrigatorio; aceita curinga (*.example.com nao cobre example.com)
+    #       - example.com
+    #       - "*.example.com"
+    #     ports:                    # obrigatorio
+    #       - number: 443
+    #         protocol: TLS         # default TLS; HTTP, HTTPS, TCP...
+    #       - number: 80
+    #         protocol: HTTP
+    #     addresses: []             # opcional (IP/CIDR; para TCP sem nome)
+    #     location: MESH_EXTERNAL   # default MESH_EXTERNAL
+    #     resolution: NONE|DNS|STATIC   # default NONE com curinga, DNS sem
+    #     exportTo: ["."]           # default ["."] (so o proprio namespace)
+  sidecars: {}
+    # Sidecar (networking.istio.io/v1) por namespace. Sem workloadSelector vale para o namespace inteiro
+    # (so um por namespace); com workloadSelector, para os pods selecionados.
+    # NOME_DO_SIDECAR:
+    #   NOME_DA_NAMESPACE:
+    #     workloadSelector:         # opcional
+    #       labels:
+    #         LABEL: VALOR
+    #     egressHosts: ["*/*"]      # default */* (Services do cluster e ServiceEntry exportados)
+    #     outboundTrafficPolicy: REGISTRY_ONLY|ALLOW_ANY   # default REGISTRY_ONLY
+
 storageClasses: {}
   # NOME_DA_STORAGECLASS:
   #   provisioner: ebs.csi.aws.com  # obrigatorio

@@ -37,6 +37,26 @@ em namespaces diferentes pode entregar security groups diferentes para o mesmo l
 
 Exemplo em `.dev/securityGroupPolicies/securityGroupPolicies.yaml`.
 
+## Istio (`istio.serviceEntries` e `istio.sidecars`)
+
+Os dois por namespace, no mesmo formato do `securityGroupPolicies`: `istio.<tipo>.<nome>.<namespace>`.
+
+- **`istio.serviceEntries`** cria um `ServiceEntry` (`networking.istio.io/v1`): `hosts` (aceita curinga; `*.example.com`
+  não cobre `example.com`, ponha os dois), `ports` (protocolo padrão `TLS`; para HTTP, `HTTP`), `exportTo` padrão `["."]`.
+  `resolution` padrão `NONE` quando algum host tem curinga (o Istio não aceita `DNS` com curinga) e `DNS` nos outros casos.
+  Com curinga, o Envoy reconhece o destino pelo SNI (TLS) ou pelo `Host` (HTTP).
+- **`istio.sidecars`** cria um `Sidecar`: `outboundTrafficPolicy` padrão `REGISTRY_ONLY` e `egressHosts` padrão `*/*`
+  (Services do cluster e `ServiceEntry` exportados para o namespace). Sem `workloadSelector` vale para o namespace
+  inteiro (o Istio aceita só um desses por namespace); um `Sidecar` com `workloadSelector` vale no lugar dele para os
+  pods que seleciona.
+
+O `ServiceEntry` sozinho não bloqueia nada: com o mesh em `ALLOW_ANY`, o que não está registrado continua saindo. Quem
+restringe é o `Sidecar` com `REGISTRY_ONLY`; antes de ligar, registre tudo o que o namespace usa fora do cluster
+(inclusive bancos por TCP). A saída de rede (Calico, security group) continua precisando estar liberada: o Istio
+decide pelo nome, a rede pelo IP e porta. Precisa do Istio (CRDs `networking.istio.io`) e do sidecar nos pods.
+
+Exemplo em `.dev/istio/istio.yaml`.
+
 ## Policies do Calico (`calicoPolicy`)
 
 Dois modelos, que convivem:
