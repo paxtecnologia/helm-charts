@@ -31,6 +31,11 @@ istio:
             protocol: TLS
           - number: 80
             protocol: HTTP
+      - host: sftp.example.internal      # destination by IP (no DNS name): addresses + TCP
+        addresses: [203.0.113.10/32]
+        ports:
+          - number: 22
+            protocol: TCP
     # The Sidecar sees only the hosts above (./<host>), istio-system and the services of the cluster.
     # clusterServices: false   # only the hosts of the release
     extraHosts:

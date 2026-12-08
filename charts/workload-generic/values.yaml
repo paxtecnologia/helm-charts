@@ -451,6 +451,12 @@ istio:
     #     ports:
     #       - number: 443
     #         protocol: TLS
+    #   - host: sftp.example.internal   # destination by IP: the host is only a name for the entry
+    #     addresses: [203.0.113.10/32]
+    #     ports:
+    #       - number: 22
+    #         protocol: TCP
+    #     # resolution: NONE (default with addresses or wildcard), DNS (default otherwise) or STATIC
     exportTo: ["."]
     # The Sidecar of the release sees only its own hosts (./<host>), istio-system and, with clusterServices,
     # the services of the cluster (*/*.svc.<clusterDomain>). false: only the hosts of the release.
