@@ -1,5 +1,5 @@
 {{- include "workload-generic.useReleaseName" . }}
-{{- if eq .Values.kind "Deployment" }}
+{{- if has .Values.kind (list "Deployment" "StatefulSet") }}
 {{- /*
 Gateway API HTTPRoute(s) to the Service of this chart.
 Two forms (both can be used together):

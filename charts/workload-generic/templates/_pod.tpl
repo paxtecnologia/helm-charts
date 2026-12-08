@@ -1,11 +1,11 @@
 {{/*
 Pod template (metadata + spec) shared by the Deployment and the CronJob, rendered at the indentation of
 Deployment.spec.template (4 spaces); the CronJob adds 4 more with indent.
-Ports, probes and the secretProviderClass checksum only for kind Deployment; restartPolicy only for kind CronJob.
+Ports, probes and the secretProviderClass checksum only for kind Deployment and StatefulSet; restartPolicy only for kind CronJob.
 */}}
 {{- define "workload-generic.podTemplate" }}
     metadata:
-      {{- $checksum := and .Values.secretProviderClass.enabled (eq .Values.kind "Deployment") }}
+      {{- $checksum := and .Values.secretProviderClass.enabled (has .Values.kind (list "Deployment" "StatefulSet")) }}
       {{- if or .Values.podAnnotations $checksum }}
       annotations:
         {{- with .Values.podAnnotations }}
@@ -103,7 +103,7 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment; res
             {{- end }}
             {{- end }}
           {{- end }}
-          {{- if eq .Values.kind "Deployment" }}
+          {{- if has .Values.kind (list "Deployment" "StatefulSet") }}
           {{- /* container.port null/empty: no http-app port (e.g. a daemon that only opens outbound connections) */}}
           {{- if or .Values.container.port .Values.container.extra.ports }}
           ports:

@@ -1,0 +1,36 @@
+# Peer-aware server: each pod has a stable DNS name (<release>-<ordinal>.<release>-headless.<namespace>.svc) and
+# lists the other pods as peers. The headless Service <release>-headless is the serviceName of the StatefulSet;
+# the normal Service <release> is for the clients. MY_POD_NAME (metadata.name) is injected by the chart before
+# env.data, so env.data can use $(MY_POD_NAME).
+kind: StatefulSet
+replicaCount: 3
+container:
+  port: 8080
+env:
+  enabled: true
+  data:
+    - name: POD_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.podIP
+    - name: SERVER_HOSTNAME
+      value: "$(MY_POD_NAME).test-headless.default.svc"
+    - name: SERVER_PEERS
+      value: "http://test-0.test-headless.default.svc:8080,http://test-1.test-headless.default.svc:8080,http://test-2.test-headless.default.svc:8080"
+statefulSet:
+  podManagementPolicy: Parallel
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+containers:
+  volumeMounts:
+    extra:
+      enabled: true
+      data:
+        - name: data
+          mountPath: /data

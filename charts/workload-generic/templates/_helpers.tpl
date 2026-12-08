@@ -189,3 +189,11 @@ projectcalico.org/v3
 crd.projectcalico.org/v1
 {{- end -}}
 {{- end -}}
+
+{{/*
+Name of the headless Service of kind StatefulSet (serviceName): <fullname>-headless.
+Pod DNS: <fullname>-<ordinal>.<fullname>-headless.<namespace>.svc.<cluster domain>
+*/}}
+{{- define "workload-generic.names.headless" -}}
+{{- printf "%s-headless" (include "common.names.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}

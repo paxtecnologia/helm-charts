@@ -1,5 +1,5 @@
 {{- include "workload-generic.useReleaseName" . }}
-{{- if and (eq .Values.kind "Deployment") .Values.service.enabled }}
+{{- if and (has .Values.kind (list "Deployment" "StatefulSet")) .Values.service.enabled }}
 apiVersion: v1
 kind: Service
 metadata:

@@ -1,17 +1,18 @@
 # workload-generic
 
-Chart genérico para uma aplicação: um **Deployment** (serviço) ou um **CronJob** (tarefa agendada), escolhido por `kind`. O pod é escrito uma vez só (`templates/_pod.tpl`) e vale para os dois: imagem, `command`/`args`, env, `envFrom`, `secret`, `configMap`, `injectFile`, `secretProviderClass`, PVC, volumes extras, `initContainers`, sidecars (`containers.planList`), `nodeSelector`, `tolerations`, `affinity`, `hostAliases`, `resources`, `securityContext`, ServiceAccount e `calicoPolicy`.
+Chart genérico para uma aplicação: um **Deployment** (serviço), um **StatefulSet** (serviço cujos pods precisam de nome fixo) ou um **CronJob** (tarefa agendada), escolhido por `kind`. O pod é escrito uma vez só (`templates/_pod.tpl`) e vale para os três: imagem, `command`/`args`, env, `envFrom`, `secret`, `configMap`, `injectFile`, `secretProviderClass`, PVC, volumes extras, `initContainers`, sidecars (`containers.planList`), `nodeSelector`, `tolerations`, `affinity`, `hostAliases`, `resources`, `securityContext`, ServiceAccount e `calicoPolicy`.
 
 Substitui o `ms-generic` (o mesmo chart com `kind: Deployment`, values compatíveis) e o `cron-job`.
 
 ## `kind`
 
-| | `Deployment` (padrão) | `CronJob` |
-|---|---|---|
-| Só neste kind | Service, ServiceMonitor, Ingress, HTTPRoute, HPA, probes, `container.port`, `deployment.*`, `replicaCount` | o bloco `cronJob` (`schedule`, `timeZone`, `concurrencyPolicy`, histórico, `ttlSecondsAfterFinished`, `backoffLimit`, `activeDeadlineSeconds`, `restartPolicy`…) |
-| `secretProviderClass` | os pods reiniciam quando a classe muda (annotation `checksum/secret-provider-class`) | sem checksum: cada execução cria um pod novo, que já lê a versão atual |
+| | `Deployment` (padrão) | `StatefulSet` | `CronJob` |
+|---|---|---|---|
+| Só neste kind | `deployment.*` | o bloco `statefulSet` e o Service headless `<release>-headless` | o bloco `cronJob` (`schedule`, `timeZone`, `concurrencyPolicy`, histórico, `ttlSecondsAfterFinished`, `backoffLimit`, `activeDeadlineSeconds`, `restartPolicy`…) |
+| Deployment e StatefulSet | Service, ServiceMonitor, Ingress, HTTPRoute, HPA, probes, `container.port`, `replicaCount` | (igual) | — |
+| `secretProviderClass` | os pods reiniciam quando a classe muda (annotation `checksum/secret-provider-class`) | (igual) | sem checksum: cada execução cria um pod novo, que já lê a versão atual |
 
-O chart falha, em vez de ignorar, quando `kind` não é `Deployment` nem `CronJob`, quando falta `cronJob.schedule` num CronJob, e quando um CronJob liga `ingress`, `httpRoute` ou `autoscaling`. O Service e o ServiceMonitor (ligados por padrão) só não são gerados num CronJob.
+O chart falha, em vez de ignorar, quando `kind` não é `Deployment`, `StatefulSet` nem `CronJob`, quando falta `cronJob.schedule` num CronJob, e quando um CronJob liga `ingress`, `httpRoute` ou `autoscaling`. O Service e o ServiceMonitor (ligados por padrão) só não são gerados num CronJob.
 
 ```yaml
 kind: CronJob
@@ -22,6 +23,39 @@ container:
   command: ["/bin/sh", "-c"]
   args: ["echo run"]
 ```
+
+## StatefulSet
+
+Para servidores que se replicam entre si: cada pod tem um nome DNS fixo para entrar na lista de peers dos outros. Além do Service normal `<release>` (para os clientes), o chart cria o Service headless **`<release>-headless`** (`clusterIP: None`, `publishNotReadyAddresses: true`, para os pods se acharem ainda durante o start), que é o `serviceName` do StatefulSet. O nome de cada pod:
+
+```
+<release>-<ordinal>.<release>-headless.<namespace>.svc     # ex.: my-app-0.my-app-headless.my-ns.svc
+```
+
+(com `nameOverride`/`fullnameOverride`, troque `<release>` pelo nome dos recursos). O chart injeta `MY_POD_NAME` (`metadata.name`) antes de `env.data`, então dá para montar o próprio nome com `$(MY_POD_NAME)`; `env.data` vai como está, então `valueFrom.fieldRef` também funciona:
+
+```yaml
+kind: StatefulSet
+replicaCount: 3
+env:
+  enabled: true
+  data:
+    - name: POD_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.podIP
+    - name: SERVER_HOSTNAME
+      value: "$(MY_POD_NAME).my-app-headless.my-ns.svc"
+    - name: SERVER_PEERS
+      value: "http://my-app-0.my-app-headless.my-ns.svc:8080,http://my-app-1.my-app-headless.my-ns.svc:8080,http://my-app-2.my-app-headless.my-ns.svc:8080"
+statefulSet:
+  podManagementPolicy: Parallel   # padrão; OrderedReady sobe um por vez
+  updateStrategy:
+    type: RollingUpdate
+  volumeClaimTemplates: []        # opcional: um PVC por pod, montado com containers.volumeMounts.extra
+```
+
+Exemplo completo (com `volumeClaimTemplates`): `.dev/statefulSet/peers.yaml`.
 
 ## Nomes
 

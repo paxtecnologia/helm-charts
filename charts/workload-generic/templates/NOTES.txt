@@ -1,5 +1,5 @@
 {{- include "workload-generic.useReleaseName" . }}
-{{- if and (eq .Values.kind "Deployment") .Values.service.enabled }}
+{{- if and (has .Values.kind (list "Deployment" "StatefulSet")) .Values.service.enabled }}
 1. Get the application URL by running these commands:
 {{- if .Values.ingress.enabled }}
 {{- range $item := .Values.ingress.items }}

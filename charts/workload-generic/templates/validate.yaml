@@ -1,7 +1,7 @@
 {{- include "workload-generic.useReleaseName" . }}
 {{- /* Fail instead of silently ignoring what does not exist for the kind chosen */}}
-{{- if not (has .Values.kind (list "Deployment" "CronJob")) }}
-{{- fail (printf "kind must be Deployment or CronJob, got %q" .Values.kind) }}
+{{- if not (has .Values.kind (list "Deployment" "StatefulSet" "CronJob")) }}
+{{- fail (printf "kind must be Deployment, StatefulSet or CronJob, got %q" .Values.kind) }}
 {{- end }}
 {{- if eq .Values.kind "CronJob" }}
 {{- $deploymentOnly := list }}
@@ -9,10 +9,10 @@
 {{- if or .Values.httpRoute.enabled .Values.httpRoute.items }}{{- $deploymentOnly = append $deploymentOnly "httpRoute" }}{{- end }}
 {{- if .Values.autoscaling.enabled }}{{- $deploymentOnly = append $deploymentOnly "autoscaling.enabled" }}{{- end }}
 {{- if $deploymentOnly }}
-{{- fail (printf "kind CronJob: %s (only for kind Deployment)" (join ", " $deploymentOnly)) }}
+{{- fail (printf "kind CronJob: %s (only for kind Deployment or StatefulSet)" (join ", " $deploymentOnly)) }}
 {{- end }}
 {{- end }}
-{{- if and (eq .Values.kind "Deployment") (not .Values.service.enabled) }}
+{{- if and (has .Values.kind (list "Deployment" "StatefulSet")) (not .Values.service.enabled) }}
 {{- $needService := list }}
 {{- if .Values.serviceMonitor.enabled }}{{- $needService = append $needService "serviceMonitor.enabled" }}{{- end }}
 {{- if .Values.ingress.enabled }}{{- $needService = append $needService "ingress.enabled" }}{{- end }}

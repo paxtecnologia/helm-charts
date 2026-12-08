@@ -1,0 +1,38 @@
+{{- include "workload-generic.useReleaseName" . }}
+{{- if eq .Values.kind "StatefulSet" }}
+{{- /* Headless Service of the StatefulSet (serviceName): one DNS name per pod, also before the pod is Ready
+       (publishNotReadyAddresses), so the peers find each other while starting. The clients use the normal Service. */}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "workload-generic.names.headless" . }}
+  namespace: {{ template "common.names.namespace" $ }}
+  labels: {{- include "common.labels.standard" $ | nindent 4 }}
+    {{- include "workload-generic.labels.AppVersion" $ | nindent 4 }}
+    {{- include "workload-generic.labels.kiali" $ | nindent 4 }}
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+    {{- end }}
+  {{- if .Values.commonAnnotations }}
+  annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
+  {{- end }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  {{- if or .Values.container.port .Values.container.extra.ports }}
+  ports:
+    {{- if .Values.container.port }}
+    - name: http-app
+      port: {{ .Values.container.port }}
+      protocol: TCP
+      targetPort: http-app
+    {{- end }}
+    {{- range .Values.container.extra.ports }}
+    - name: {{ .name }}
+      port: {{ .port }}
+      protocol: {{ default "TCP" .protocol }}
+      targetPort: {{ .name }}
+    {{- end }}
+  {{- end }}
+  selector: {{- include "common.labels.matchLabels" $ | nindent 4 }}
+{{- end }}
