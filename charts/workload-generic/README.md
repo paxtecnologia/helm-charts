@@ -263,6 +263,7 @@ O Calico OSS só filtra por IP (`nets`). Para liberar a saída só para alguns h
 - `clusterServices: false`: o release sai só para os próprios hosts (e `istio-system`). `clusterDomain` (padrão `cluster.local`) para clusters com outro domínio. `extraHosts`: outros hosts no formato `<namespace>/<host>` (por exemplo, um `ServiceEntry` de outro namespace).
 - um `ServiceEntry` por host, `<fullname>-egress-<host>`, com `location: MESH_EXTERNAL`, `resolution: DNS` (`NONE` para host com `*`) e `exportTo` (padrão `["."]`, o namespace do release).
 - `protocol` padrão `TLS`: filtra pelo SNI, sem abrir o TLS.
+- **Destino sem nome (só IP):** `addresses` no host (IP ou CIDR). O `host` vira só o nome do registro, o Envoy decide pelo endereço e pela porta, e a `resolution` padrão passa a ser `NONE`. Use `protocol: TCP` para SSH, TLS sem SNI ou HTTP direto no IP. `resolution` pode ser forçada por host (`NONE`, `DNS`, `STATIC`).
 
 A rede em si continua precisando da regra do Calico para a porta. Exemplo completo (HTTPS para um host só):
 

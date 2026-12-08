@@ -41,6 +41,11 @@ metadata:
 spec:
   hosts:
     - {{ $host | quote }}
+  {{- with .addresses }}
+  {{- /* destination without a DNS name (IP or CIDR): Envoy matches by destination address and port */}}
+  addresses:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   ports:
     {{- range (required (printf "istio.egress.hosts[%s].ports is required" $host) .ports) }}
     {{- $protocol := upper (default "TLS" .protocol) }}
@@ -49,8 +54,8 @@ spec:
       protocol: {{ $protocol }}
     {{- end }}
   location: MESH_EXTERNAL
-  {{- /* Istio does not accept resolution DNS with a wildcard host */}}
-  resolution: {{ ternary "NONE" "DNS" (contains "*" $host) }}
+  {{- /* Istio does not accept resolution DNS with a wildcard host; with addresses the host is only a label */}}
+  resolution: {{ default (ternary "NONE" "DNS" (or (contains "*" $host) (not (empty .addresses)))) .resolution }}
   exportTo:
     {{- toYaml $.Values.istio.egress.exportTo | nindent 4 }}
 {{- end }}
