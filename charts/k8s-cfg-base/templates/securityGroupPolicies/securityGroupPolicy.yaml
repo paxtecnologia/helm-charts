@@ -1,0 +1,29 @@
+{{- /*
+SecurityGroupPolicy (Security Groups for Pods da VPC CNI na AWS, ENABLE_POD_ENI=true): da aos pods selecionados
+de um namespace os security groups listados (ENI de branch). Um recurso por namespace de cada chave de
+.Values.securityGroupPolicies; o mesmo nome pode entregar security groups diferentes em cada namespace.
+So os pods criados depois da policy recebem os security groups.
+*/ -}}
+{{- range $name, $byNamespace := .Values.securityGroupPolicies }}
+{{- range $namespace, $sgp := $byNamespace }}
+---
+apiVersion: vpcresources.k8s.aws/v1beta1
+kind: SecurityGroupPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  {{- if $sgp.serviceAccountSelector }}
+  serviceAccountSelector:
+    {{- toYaml $sgp.serviceAccountSelector | nindent 4 }}
+  {{- else }}
+  podSelector:
+    {{- toYaml (required (printf "securityGroupPolicies.%s.%s.podSelector is required" $name $namespace) $sgp.podSelector) | nindent 4 }}
+  {{- end }}
+  securityGroups:
+    groupIds:
+      {{- toYaml (required (printf "securityGroupPolicies.%s.%s.groupIds is required" $name $namespace) $sgp.groupIds) | nindent 6 }}
+{{- end }}
+{{- end }}

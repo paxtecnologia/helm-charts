@@ -1,0 +1,18 @@
+# Exemplo: o mesmo label de pod recebe SGs diferentes em cada namespace.
+# helm template t . -f .dev/securityGroupPolicies/securityGroupPolicies.yaml
+securityGroupPolicies:
+  db-access:
+    team-a:
+      podSelector:
+        matchLabels:
+          db-access: prd
+      groupIds:
+        - sg-0aaaaaaaaaaaaaaa1   # SG de acesso ao banco do time A
+        - sg-0ccccccccccccccc3   # SG do cluster
+    team-b:
+      podSelector:
+        matchLabels:
+          db-access: prd
+      groupIds:
+        - sg-0bbbbbbbbbbbbbbb2   # SG de acesso ao banco do time B
+        - sg-0ccccccccccccccc3   # SG do cluster
