@@ -1,0 +1,26 @@
+# Exemplo: o namespace team-a só sai para os domínios registrados (HTTP e HTTPS) e para os Services do cluster.
+# helm template t . -f .dev/istio/istio.yaml
+istio:
+  serviceEntries:
+    egress-company-domains:
+      team-a:
+        hosts:
+          - example.com
+          - "*.example.com"
+          - example.net
+          - "*.example.net"
+        ports:
+          - number: 443
+            protocol: TLS
+          - number: 80
+            protocol: HTTP
+    egress-database:
+      team-a:
+        hosts:
+          - db.example.internal
+        ports:
+          - number: 5432
+            protocol: TCP
+  sidecars:
+    registry-only:
+      team-a: {}
