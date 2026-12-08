@@ -26,7 +26,7 @@ container:
 
 ## StatefulSet
 
-Para servidores que se replicam entre si: cada pod tem um nome DNS fixo para entrar na lista de peers dos outros. Além do Service normal `<release>` (para os clientes), o chart cria o Service headless **`<release>-headless`** (`clusterIP: None`, `publishNotReadyAddresses: true`, para os pods se acharem ainda durante o start), que é o `serviceName` do StatefulSet. O nome de cada pod:
+Para servidores que se replicam entre si: cada pod tem um nome DNS fixo para entrar na lista de peers dos outros. Além do Service normal `<release>` (para os clientes), o chart cria o Service headless **`<release>-headless`** (`clusterIP: None`, `publishNotReadyAddresses: true`, para os pods se acharem ainda durante o start), que é o `serviceName` do StatefulSet. O headless sai com o label `prometheus.io/scrape: "false"`, fora do ServiceMonitor: as métricas são coletadas uma vez só, pelo Service normal. O nome de cada pod:
 
 ```
 <release>-<ordinal>.<release>-headless.<namespace>.svc     # ex.: my-app-0.my-app-headless.my-ns.svc
