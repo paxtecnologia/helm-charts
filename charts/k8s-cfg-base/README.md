@@ -23,6 +23,20 @@ os `parameters` dependem do provisioner e são renderizados como string. Os camp
 (exceto labels/annotations) são imutáveis: mudar `parameters`, `provisioner` ou `reclaimPolicy` de
 uma que já existe faz o `helm upgrade` falhar.
 
+## Security Groups for Pods (`securityGroupPolicies`)
+
+`securityGroupPolicies` cria um `SecurityGroupPolicy` (`vpcresources.k8s.aws/v1beta1`) por namespace de cada chave:
+`securityGroupPolicies.<nome>.<namespace>` com `podSelector` (ou `serviceAccountSelector`) e `groupIds`. O mesmo nome
+em namespaces diferentes pode entregar security groups diferentes para o mesmo label de pod.
+
+- Precisa da VPC CNI com `ENABLE_POD_ENI=true` (CRD `securitygrouppolicies.vpcresources.k8s.aws`).
+- O security group do pod substitui o do node: inclua também o security group do cluster em `groupIds`,
+  senão o pod perde DNS, probes e o mesh.
+- Só pods criados depois da policy recebem os security groups: reinicie os Deployments.
+- Há limite de pods com ENI de branch por node (depende do tipo de instância).
+
+Exemplo em `.dev/securityGroupPolicies/securityGroupPolicies.yaml`.
+
 ## Policies do Calico (`calicoPolicy`)
 
 Dois modelos, que convivem:

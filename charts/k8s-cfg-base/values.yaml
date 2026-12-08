@@ -30,6 +30,18 @@ configMaps:
     #   data:
     #     KEY: VALUE
 
+securityGroupPolicies: {}
+  # Security Groups for Pods (AWS VPC CNI com ENABLE_POD_ENI=true). Um SecurityGroupPolicy por namespace;
+  # o mesmo nome pode dar security groups diferentes em cada namespace.
+  # NOME_DA_POLICY:
+  #   NOME_DA_NAMESPACE:
+  #     podSelector:              # obrigatorio (ou serviceAccountSelector)
+  #       matchLabels:
+  #         LABEL: VALOR
+  #     groupIds:                 # obrigatorio
+  #       - sg-XXXXXXXX           # SG da aplicacao
+  #       - sg-YYYYYYYY           # SG do cluster (DNS, probes, mesh); o SG do pod substitui o do node
+
 storageClasses: {}
   # NOME_DA_STORAGECLASS:
   #   provisioner: ebs.csi.aws.com  # obrigatorio
