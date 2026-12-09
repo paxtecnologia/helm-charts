@@ -1,8 +1,9 @@
 {{- include "workload-generic.useReleaseName" . }}
 {{- if .Values.istio.egress.enabled }}
 {{- /* Egress restricted by DNS name, only for the pods of this release: a Sidecar REGISTRY_ONLY that sees only the
-       hosts of this release (not the ServiceEntry of other releases of the namespace), istio-system and the
-       services of the cluster (clusterServices), and a ServiceEntry per external host of the release. Needs the Istio sidecar in the pods. */}}
+       hosts of this release (not the ServiceEntry of other releases of the namespace), the extraHosts and either the
+       list of the Sidecar of the namespace (namespaceSidecar) or istio-system and the services of the cluster
+       (clusterServices), and a ServiceEntry per external host of the release. Needs the Istio sidecar in the pods. */}}
 ---
 apiVersion: networking.istio.io/v1
 kind: Sidecar
@@ -14,17 +15,32 @@ spec:
   workloadSelector:
     labels: {{- include "common.labels.matchLabels" . | nindent 6 }}
   {{- /* only the hosts of this release: the ServiceEntry of other releases in the same namespace stay out */}}
+  {{- $hosts := list }}
+  {{- range .Values.istio.egress.hosts }}
+  {{- $hosts = append $hosts (printf "./%s" .host) }}
+  {{- end }}
+  {{- $hosts = concat $hosts .Values.istio.egress.extraHosts }}
+  {{- with .Values.istio.egress.namespaceSidecar }}
+  {{- /* the Sidecar of the namespace (no workloadSelector) is the list of what the namespace uses; this Sidecar takes
+         its place for the pods of the release, so it copies that list at deploy time. Not found: fail, never open. */}}
+  {{- $ns := include "common.names.namespace" $ }}
+  {{- $nsSidecar := lookup "networking.istio.io/v1" "Sidecar" $ns . }}
+  {{- if not $nsSidecar }}
+  {{- fail (printf "istio.egress.namespaceSidecar: Sidecar %q not found in namespace %q (deploy it first; helm template without a cluster cannot read it)" . $ns) }}
+  {{- end }}
+  {{- range $nsSidecar.spec.egress }}
+  {{- $hosts = concat $hosts .hosts }}
+  {{- end }}
+  {{- else }}
+  {{- $hosts = append $hosts "istio-system/*" }}
+  {{- if .Values.istio.egress.clusterServices }}
+  {{- $hosts = append $hosts (printf "*/*.svc.%s" .Values.istio.egress.clusterDomain) }}
+  {{- end }}
+  {{- end }}
   egress:
     - hosts:
-        {{- range .Values.istio.egress.hosts }}
-        - {{ printf "./%s" .host | quote }}
-        {{- end }}
-        {{- range .Values.istio.egress.extraHosts }}
+        {{- range uniq $hosts }}
         - {{ . | quote }}
-        {{- end }}
-        - "istio-system/*"
-        {{- if .Values.istio.egress.clusterServices }}
-        - {{ printf "*/*.svc.%s" .Values.istio.egress.clusterDomain | quote }}
         {{- end }}
   outboundTrafficPolicy:
     mode: REGISTRY_ONLY
