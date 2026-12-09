@@ -201,6 +201,21 @@ kubePrometheusStack:
       monitor:
         enabled: true
         interval: "10s"
+        http:
+          # https://github.com/lensapp/lens/issues/4962
+          # The Prometheus pod cannot mark its own old series as ended when it restarts, so kube_pod_info
+          # keeps the old and the new pod for a few minutes (only uid and pod_ip differ) and the Lens queries
+          # fail with "found duplicate series". Clearing those two labels only for the Prometheus pods makes
+          # both series the same one. Every other pod keeps uid and pod_ip.
+          metricRelabelings:
+            - sourceLabels: [__name__, created_by_kind, created_by_name]
+              regex: kube_pod_info;StatefulSet;prometheus-.+-prometheus
+              targetLabel: uid
+              replacement: ""
+            - sourceLabels: [__name__, created_by_kind, created_by_name]
+              regex: kube_pod_info;StatefulSet;prometheus-.+-prometheus
+              targetLabel: pod_ip
+              replacement: ""
     nodeSelector:
       "topology.node/mntg": monitoring
     tolerations:

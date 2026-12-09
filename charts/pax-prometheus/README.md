@@ -31,3 +31,7 @@ Parâmetros: `clusterNets` (obrigatório: subnets dos nós), `controlPlaneNets` 
 **Control plane (`controlPlaneNets`, 0.11.0):** no EKS com a VPC CNI, os pods pegam IP nas mesmas subnets dos nós; uma regra com origem em `clusterNets` aceita qualquer pod. Com as ENIs do control plane em subnets só delas (subnets do cluster no EKS), `controlPlaneNets` recebe essas subnets: as regras do control plane passam a aceitar só ele, e o proxy da API até o Prometheus (9090) é liberado. Sem `controlPlaneNets`, o comportamento é o das versões anteriores e o proxy fica fechado.
 
 Fora deste chart: o DNS e a **entrada** nos namespaces dos alvos de coleta do Prometheus são regras do cluster inteiro.
+
+## Lens (0.11.2)
+
+O Lens descobre o node de cada métrica do node-exporter cruzando com o `kube_pod_info` por `namespace` e `pod`. Quando o pod do próprio Prometheus reinicia, o registro antigo dele no `kube_pod_info` não é encerrado (o Prometheus estava fora do ar) e convive alguns minutos com o novo; os dois só diferem em `uid` e `pod_ip`, e as consultas do Lens falham com `found duplicate series` enquanto esse momento estiver no período do gráfico ([lens#4962](https://github.com/lensapp/lens/issues/4962)). O ServiceMonitor do kube-state-metrics limpa `uid` e `pod_ip` do `kube_pod_info` **só** dos pods do StatefulSet `prometheus-<fullname>-prometheus`: o novo registro fica igual ao antigo e não há duplicata. Os demais pods mantêm os dois campos.
