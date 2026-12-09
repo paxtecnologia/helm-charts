@@ -24,3 +24,11 @@ istio:
   sidecars:
     registry-only:
       team-a: {}
+  telemetries:
+    egress-access-log:
+      team-a:
+        accessLogging:
+          - providers:
+              - name: envoy
+            match:
+              mode: CLIENT

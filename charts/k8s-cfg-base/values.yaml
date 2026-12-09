@@ -70,6 +70,15 @@ istio:
     #         LABEL: VALOR
     #     egressHosts: ["*/*"]      # default */* (Services do cluster e ServiceEntry exportados)
     #     outboundTrafficPolicy: REGISTRY_ONLY|ALLOW_ANY   # default REGISTRY_ONLY
+  telemetries: {}
+    # Telemetry (telemetry.istio.io/v1) por namespace; o conteudo e o spec do Telemetry, como esta.
+    # NOME_DO_TELEMETRY:
+    #   NOME_DA_NAMESPACE:
+    #     accessLogging:            # ex.: access log do Envoy so da saida (CLIENT) dos pods do namespace
+    #       - providers:
+    #           - name: envoy
+    #         match:
+    #           mode: CLIENT
 
 # Padrao (1.6.0): nenhum workload em default e kube-public (CIS Kubernetes Benchmark 5.7.4).
 # Para desligar num cluster: denyWorkloads.deny-workloads-in-default-namespaces: null
