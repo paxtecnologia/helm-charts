@@ -458,12 +458,21 @@ istio:
     #         protocol: TCP
     #     # resolution: NONE (default with addresses or wildcard), DNS (default otherwise) or STATIC
     exportTo: ["."]
-    # The Sidecar of the release sees only its own hosts (./<host>), istio-system and, with clusterServices,
+    # The Sidecar of the release sees only its own hosts (./<host>), extraHosts, istio-system and, with clusterServices,
     # the services of the cluster (*/*.svc.<clusterDomain>). false: only the hosts of the release.
+    # Ignored when namespaceSidecar is set.
     clusterServices: true
     clusterDomain: cluster.local
-    # Other hosts for the Sidecar, as <namespace>/<host> (e.g. a ServiceEntry of another namespace).
+    # Other hosts for the Sidecar, as <namespace>/<host> (e.g. ./<host> of a ServiceEntry created in the namespace by
+    # another chart, or <namespace>/* of a namespace whose services the release uses).
     extraHosts: []
+    # Name of the Sidecar of the namespace (no workloadSelector) that lists what the whole namespace uses. The Sidecar
+    # of the release takes its place for the pods of the release (Istio applies one Sidecar per pod, no merge), so at
+    # deploy time it copies the hosts of that Sidecar (Helm lookup) and adds hosts and extraHosts; istio-system and
+    # clusterServices are not added (the namespace list decides). The deploy fails if that Sidecar does not exist, and
+    # helm template without a cluster cannot render it. A change in the namespace list reaches the release only on its
+    # next deploy. Empty: not used.
+    namespaceSidecar: ""
 
 calicoPolicy:
   # API of the Calico NetworkPolicy. Empty: crd.projectcalico.org/v1 when the cluster serves it (existing clusters),
