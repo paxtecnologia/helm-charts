@@ -16,6 +16,13 @@ do values, **não** apaga a namespace nem o que está dentro dela; ela só deixa
 Namespace que já existe no cluster: o Helm só assume com `--take-ownership` (Helm >= 3.17)
 no `helm upgrade --install`, uma vez.
 
+## Namespaces sem workloads (`denyWorkloads`, 1.5.0)
+
+`denyWorkloads` cria uma `ValidatingAdmissionPolicy` e o binding dela por chave (nativo, Kubernetes >= 1.30). Nas
+`namespaces` listadas, a API recusa CREATE e UPDATE de Pod, Deployment, StatefulSet, DaemonSet, ReplicaSet, Job e
+CronJob, com a mensagem de `message`. Apagar continua permitido. Uso típico: `default` e `kube-public`, que não devem
+rodar nada (CIS Kubernetes Benchmark 5.7.4). Exemplo em `.dev/admissionPolicies/denyWorkloads.yaml`.
+
 ## StorageClasses
 
 `storageClasses` cria StorageClasses (recurso de cluster), uma por chave. `provisioner` é obrigatório;

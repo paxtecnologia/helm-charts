@@ -71,6 +71,13 @@ istio:
     #     egressHosts: ["*/*"]      # default */* (Services do cluster e ServiceEntry exportados)
     #     outboundTrafficPolicy: REGISTRY_ONLY|ALLOW_ANY   # default REGISTRY_ONLY
 
+denyWorkloads: {}
+  # NOME_DA_POLICY:              # nome da ValidatingAdmissionPolicy e do binding (recurso de cluster)
+  #   namespaces:                # obrigatorio: namespaces onde nenhum workload pode ser criado
+  #     - default
+  #     - kube-public
+  #   message: "texto"           # opcional: mensagem de erro (default: cita as namespaces)
+
 storageClasses: {}
   # NOME_DA_STORAGECLASS:
   #   provisioner: ebs.csi.aws.com  # obrigatorio
