@@ -316,10 +316,25 @@ custom:
 # chart, in the release namespace, with fixed ports. Here only what differs between EKS installations.
 networkPolicy:
   enabled: false
-  # Required when enabled: CIDRs where the nodes and the EKS control plane ENIs live (the cluster subnets).
-  # Used for: metrics-server -> kubelet, control plane -> metrics-server/prometheus-adapter/operator webhook,
-  # Prometheus -> kubelet/kube-proxy.
+  # Required when enabled: CIDRs where the nodes live (the cluster subnets).
+  # Used for: metrics-server -> kubelet, Prometheus -> kubelet/kube-proxy.
   clusterNets: []
+  # CIDRs of the control plane ENIs only. Used for: control plane -> metrics-server/prometheus-adapter/operator
+  # webhook, and control plane -> Prometheus 9090.
+  #
+  # The problem: on EKS with the VPC CNI the pods take their IPs from the same subnets as the nodes, and by default
+  # the control plane ENIs live there too. Calico only sees the source IP, so a rule "from the cluster subnets" also
+  # accepts every pod of the cluster: it cannot tell the control plane from a pod. Two effects:
+  #   - the control plane rules (webhook, aggregated APIs) end up open to any pod on those ports;
+  #   - the API server proxy to Prometheus (kubectl get --raw .../services/<prometheus>:9090/proxy/..., metrics of
+  #     cluster IDEs such as Lens) cannot be opened safely, because opening 9090 to clusterNets opens Prometheus to
+  #     every pod. Without a rule the proxy times out.
+  # The fix: put the control plane ENIs in small subnets of their own (EKS cluster subnets, e.g. one /28 per zone,
+  # changeable with UpdateClusterConfig) and list them here. Then the control plane rules accept only it, and the
+  # rule <fullname>-prometheus-api-proxy opens 9090 to it.
+  # Empty: the control plane rules use clusterNets (behaviour before 0.11.0) and the proxy to Prometheus stays closed.
+  # Do not use the /32 of the current control plane ENIs: the provider replaces them on upgrades and maintenance.
+  controlPlaneNets: []
   # Namespaces allowed to reach Grafana (port 3000), e.g. the namespace of the ingress gateway.
   grafanaIngressFrom: []
   # Alertmanager -> receivers outside the cluster (both lists needed, TCP).

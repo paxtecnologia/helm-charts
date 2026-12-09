@@ -8,9 +8,15 @@ the job of the cluster default deny / cluster-wide rules, not of this chart.
 {{- if .enabled }}
 {{- $root := $ }}
 {{- if not .clusterNets }}
-{{- fail "networkPolicy.clusterNets is required: CIDRs of the nodes and of the EKS control plane ENIs" }}
+{{- fail "networkPolicy.clusterNets is required: CIDRs of the nodes" }}
 {{- end }}
 {{- $clusterNets := include "pax-prometheus.networkPolicy.nets" (list "clusterNets" .clusterNets) }}
+{{- /* Source of the calls of the control plane (webhooks, aggregated APIs, API server proxy). Without
+controlPlaneNets, clusterNets (compatible with < 0.11.0); the API server proxy to Prometheus needs controlPlaneNets. */ -}}
+{{- $controlPlaneNets := $clusterNets }}
+{{- if .controlPlaneNets }}
+{{- $controlPlaneNets = include "pax-prometheus.networkPolicy.nets" (list "controlPlaneNets" .controlPlaneNets) }}
+{{- end }}
 # Every pod of the namespace -> Kubernetes API (Service default/kubernetes, followed by Calico).
 # Operator, Prometheus (service discovery), kube-state-metrics, metrics-server, prometheus-adapter, Grafana sidecars.
 apiVersion: projectcalico.org/v3
@@ -103,7 +109,7 @@ spec:
       protocol: TCP
       source:
         nets:
-          {{- $clusterNets | nindent 10 }}
+          {{- $controlPlaneNets | nindent 10 }}
       destination:
         ports: [10250]
 ---
@@ -120,7 +126,7 @@ spec:
       protocol: TCP
       source:
         nets:
-          {{- $clusterNets | nindent 10 }}
+          {{- $controlPlaneNets | nindent 10 }}
       destination:
         ports: [6443]
 {{- if $root.Values.metricsServer.enabled }}
@@ -138,7 +144,7 @@ spec:
       protocol: TCP
       source:
         nets:
-          {{- $clusterNets | nindent 10 }}
+          {{- $controlPlaneNets | nindent 10 }}
       destination:
         ports: [10250]
   egress:
@@ -184,6 +190,26 @@ spec:
         namespaceSelector: {{ printf "%s == \"allow-ingress\"" (include "pax-prometheus.networkPolicy.prometheusAccessLabel" $root) | quote }}
       destination:
         ports: [9090]
+{{- if .controlPlaneNets }}
+---
+# EKS control plane -> Prometheus (9090): API server proxy of the Service (kubectl get --raw .../proxy, Lens metrics).
+# Only the control plane ENIs, never the node subnets (where the pods also live).
+apiVersion: projectcalico.org/v3
+kind: NetworkPolicy
+metadata:
+  {{- include "pax-prometheus.networkPolicy.metadata" (list $root "prometheus-api-proxy") | nindent 2 }}
+spec:
+  selector: app.kubernetes.io/name == "prometheus"
+  types: [Ingress]
+  ingress:
+    - action: Allow
+      protocol: TCP
+      source:
+        nets:
+          {{- $controlPlaneNets | nindent 10 }}
+      destination:
+        ports: [9090]
+{{- end }}
 {{- with .alertmanagerEgress }}
 {{- if and .nets .ports }}
 ---
