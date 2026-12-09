@@ -21,7 +21,10 @@ no `helm upgrade --install`, uma vez.
 `denyWorkloads` cria uma `ValidatingAdmissionPolicy` e o binding dela por chave (nativo, Kubernetes >= 1.30). Nas
 `namespaces` listadas, a API recusa CREATE e UPDATE de Pod, Deployment, StatefulSet, DaemonSet, ReplicaSet, Job e
 CronJob, com a mensagem de `message`. Apagar continua permitido. Uso típico: `default` e `kube-public`, que não devem
-rodar nada (CIS Kubernetes Benchmark 5.7.4). Exemplo em `.dev/admissionPolicies/denyWorkloads.yaml`.
+rodar nada (CIS Kubernetes Benchmark 5.7.4). O padrão do `values.yaml` é o exemplo.
+
+**Padrão a partir da 1.6.0:** a policy `deny-workloads-in-default-namespaces` (`default` e `kube-public`) vem ligada no
+`values.yaml` do chart. Para desligar num cluster: `denyWorkloads.deny-workloads-in-default-namespaces: null`.
 
 ## StorageClasses
 
