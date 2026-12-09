@@ -1,6 +1,7 @@
 networkPolicy:
   enabled: true
   clusterNets: [172.26.32.0/19, 172.26.64.0/19, 172.26.96.0/19]
+  controlPlaneNets: [172.26.240.0/28, 172.26.240.16/28, 172.26.240.32/28]
   grafanaIngressFrom: [l1-gw-istio]
   alertmanagerEgress:
     nets: [0.0.0.0/0]
