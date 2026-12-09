@@ -71,11 +71,16 @@ istio:
     #     egressHosts: ["*/*"]      # default */* (Services do cluster e ServiceEntry exportados)
     #     outboundTrafficPolicy: REGISTRY_ONLY|ALLOW_ANY   # default REGISTRY_ONLY
 
-denyWorkloads: {}
+# Padrao (1.6.0): nenhum workload em default e kube-public (CIS Kubernetes Benchmark 5.7.4).
+# Para desligar num cluster: denyWorkloads.deny-workloads-in-default-namespaces: null
+denyWorkloads:
+  deny-workloads-in-default-namespaces:
+    namespaces:
+      - default
+      - kube-public
   # NOME_DA_POLICY:              # nome da ValidatingAdmissionPolicy e do binding (recurso de cluster)
   #   namespaces:                # obrigatorio: namespaces onde nenhum workload pode ser criado
-  #     - default
-  #     - kube-public
+  #     - NOME_DA_NAMESPACE
   #   message: "texto"           # opcional: mensagem de erro (default: cita as namespaces)
 
 storageClasses: {}
