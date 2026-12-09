@@ -601,6 +601,31 @@ entries:
   pax-prometheus:
   - apiVersion: v2
     appVersion: 1.16.0
+    created: "2026-12-09T06:01:33.67947846Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      version: 2.*
+    - alias: kubePrometheusStack
+      name: kube-prometheus-stack
+      repository: https://prometheus-community.github.io/helm-charts
+      version: 94.*
+    - name: prometheus-adapter
+      repository: https://prometheus-community.github.io/helm-charts
+      version: 5.*
+    - condition: metricsServer.enabled
+      name: metrics-server
+      repository: https://kubernetes-sigs.github.io/metrics-server
+      version: 3.*
+    description: A Helm chart for Kubernetes
+    digest: c71ff24b50352cf975ca4bb090983e3d5423f6ac90fe390526643df57f8ea9f5
+    name: pax-prometheus
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/pax-prometheus-0.11.2/pax-prometheus-0.11.2.tgz
+    version: 0.11.2
+  - apiVersion: v2
+    appVersion: 1.16.0
     created: "2026-12-09T03:54:22.136931275Z"
     dependencies:
     - name: common
@@ -1606,4 +1631,4 @@ entries:
     urls:
     - https://github.com/paxtecnologia/helm-charts/releases/download/workload-generic-0.1.0/workload-generic-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-09T04:38:00.365171905Z"
+generated: "2026-12-09T06:01:33.679629795Z"
