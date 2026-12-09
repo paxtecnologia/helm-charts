@@ -236,8 +236,19 @@ kubePrometheusStack:
       enabled: enable
     plugins:
       - grafana-clock-panel
-      - flant-statusmap-panel
       # - devopsprodigy-kubegraf-app
+    # x_xss_protection: the X-XSS-Protection header is obsolete in browsers and Grafana logs a deprecation notice
+    # while it is enabled (the default).
+    grafana.ini:
+      security:
+        x_xss_protection: false
+    # In the regular (non-native) sidecar mode the grafana chart does not set HEALTH_PORT, so the dashboards and
+    # datasources sidecars both bind the default 8080 and the second fails ("Address in use"). 8082 is the port the
+    # chart itself uses for the datasources sidecar in native mode.
+    sidecar:
+      datasources:
+        env:
+          HEALTH_PORT: "8082"
     serviceMonitor:
       enabled: true
     nodeSelector:
