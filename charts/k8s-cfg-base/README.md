@@ -47,7 +47,7 @@ em namespaces diferentes pode entregar security groups diferentes para o mesmo l
 
 Exemplo em `.dev/securityGroupPolicies/securityGroupPolicies.yaml`.
 
-## Istio (`istio.serviceEntries` e `istio.sidecars`)
+## Istio (`istio.serviceEntries`, `istio.sidecars` e `istio.telemetries`)
 
 Os dois por namespace, no mesmo formato do `securityGroupPolicies`: `istio.<tipo>.<nome>.<namespace>`.
 
@@ -59,6 +59,9 @@ Os dois por namespace, no mesmo formato do `securityGroupPolicies`: `istio.<tipo
   (Services do cluster e `ServiceEntry` exportados para o namespace). Sem `workloadSelector` vale para o namespace
   inteiro (o Istio aceita só um desses por namespace); um `Sidecar` com `workloadSelector` vale no lugar dele para os
   pods que seleciona.
+- **`istio.telemetries`** (1.7.0) cria um `Telemetry` (`telemetry.istio.io/v1`) com o `spec` do jeito que está no
+  values. Uso típico: access log do Envoy só da saída (`match.mode: CLIENT`) de um namespace, para levantar os
+  destinos antes de ligar o `REGISTRY_ONLY` e para ver o que ele bloqueia (`BlackHoleCluster`) depois.
 
 O `ServiceEntry` sozinho não bloqueia nada: com o mesh em `ALLOW_ANY`, o que não está registrado continua saindo. Quem
 restringe é o `Sidecar` com `REGISTRY_ONLY`; antes de ligar, registre tudo o que o namespace usa fora do cluster

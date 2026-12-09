@@ -1,0 +1,19 @@
+{{- /*
+Telemetry do Istio (telemetry.istio.io/v1) por namespace: access log, metricas e tracing dos proxies do namespace.
+Um recurso por namespace de cada chave de .Values.istio.telemetries; o conteudo e o spec do Telemetry, como esta
+(https://istio.io/latest/docs/reference/config/telemetry/).
+*/ -}}
+{{- range $name, $byNamespace := .Values.istio.telemetries }}
+{{- range $namespace, $spec := $byNamespace }}
+---
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  {{- toYaml (required (printf "istio.telemetries.%s.%s: spec is required" $name $namespace) $spec) | nindent 2 }}
+{{- end }}
+{{- end }}
