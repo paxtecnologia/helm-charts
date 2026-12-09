@@ -4,12 +4,12 @@ dependencies:
   version: 2.41.0
 - name: kube-prometheus-stack
   repository: https://prometheus-community.github.io/helm-charts
-  version: 93.9.0
+  version: 94.6.0
 - name: prometheus-adapter
   repository: https://prometheus-community.github.io/helm-charts
   version: 5.4.2
 - name: metrics-server
   repository: https://kubernetes-sigs.github.io/metrics-server
   version: 3.14.0
-digest: sha256:7315f2a818d959bfef45cf889171ffea080a68940875a27cc7c6d6379704262c
-generated: "2026-11-24T14:27:53.81586686-03:00"
+digest: sha256:9bfd9585ea2a708b6988a37bc2f4e715d72d165602ce990aab3ee2a762be49de
+generated: "2026-12-08T23:18:59.137307647-03:00"
