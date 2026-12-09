@@ -1,0 +1,55 @@
+{{- /*
+Namespaces where no workload may run (e.g. default and kube-public: CIS Kubernetes Benchmark 5.7.4).
+One ValidatingAdmissionPolicy + binding per key of .Values.denyWorkloads: denies CREATE and UPDATE of Pods and of
+the workload controllers in the listed namespaces. Deleting is always allowed. Native API, GA in Kubernetes 1.30:
+https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/
+*/ -}}
+{{- range $name, $deny := .Values.denyWorkloads }}
+{{- $namespaces := required (printf "denyWorkloads.%s.namespaces is required" $name) $deny.namespaces }}
+{{- $message := $deny.message | default (printf "Workloads are not allowed in the namespaces %s: use a namespace of your own." (join ", " $namespaces)) }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+      - apiGroups: ["apps"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+      - apiGroups: ["batch"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["jobs", "cronjobs"]
+  validations:
+    - expression: "false"
+      message: {{ $message | quote }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  policyName: {{ $name }}
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- range $namespaces }}
+            - {{ . | quote }}
+            {{- end }}
+{{- end }}

@@ -1,0 +1,3 @@
+denyWorkloads:
+  deny-workloads-in-default-namespaces:
+    namespaces: [default, kube-public]
