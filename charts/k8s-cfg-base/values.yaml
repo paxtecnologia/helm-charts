@@ -92,6 +92,8 @@ istio:
     #     rules:
     #       - to:
     #           - operation:
+    #               ports: ["80"]        # porta do listener do Gateway (ou da aplicacao no pod); sem ela um DENY so
+    #                                    # com atributos HTTP nega tambem todo trafego TCP puro (warning do Istio)
     #               hosts: ["app.example.com"]
     #               paths: ["/admin", "/admin/*"]
 
