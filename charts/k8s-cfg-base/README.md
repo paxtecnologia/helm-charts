@@ -47,9 +47,9 @@ em namespaces diferentes pode entregar security groups diferentes para o mesmo l
 
 Exemplo em `.dev/securityGroupPolicies/securityGroupPolicies.yaml`.
 
-## Istio (`istio.serviceEntries`, `istio.sidecars` e `istio.telemetries`)
+## Istio (`istio.serviceEntries`, `istio.sidecars`, `istio.telemetries` e `istio.authorizationPolicies`)
 
-Os dois por namespace, no mesmo formato do `securityGroupPolicies`: `istio.<tipo>.<nome>.<namespace>`.
+Todos por namespace, no mesmo formato do `securityGroupPolicies`: `istio.<tipo>.<nome>.<namespace>`.
 
 - **`istio.serviceEntries`** cria um `ServiceEntry` (`networking.istio.io/v1`): `hosts` (aceita curinga; `*.example.com`
   não cobre `example.com`, ponha os dois), `ports` (protocolo padrão `TLS`; para HTTP, `HTTP`), `exportTo` padrão `["."]`.
@@ -62,6 +62,10 @@ Os dois por namespace, no mesmo formato do `securityGroupPolicies`: `istio.<tipo
 - **`istio.telemetries`** (1.7.0) cria um `Telemetry` (`telemetry.istio.io/v1`) com o `spec` do jeito que está no
   values. Uso típico: access log do Envoy só da saída (`match.mode: CLIENT`) de um namespace, para levantar os
   destinos antes de ligar o `REGISTRY_ONLY` e para ver o que ele bloqueia (`BlackHoleCluster`) depois.
+- **`istio.authorizationPolicies`** (1.8.0) cria uma `AuthorizationPolicy` (`security.istio.io/v1`) com o `spec` do
+  jeito que está no values. Sem `selector` nem `targetRefs` vale para o namespace inteiro; com `targetRefs` para um
+  `Gateway` (Gateway API), tem que ficar no namespace do Gateway e vale para o tráfego que entra por ele, com o path
+  ainda sem reescrita. Uso típico: negar (`DENY`) caminhos administrativos quando o `Host` é o nome público.
 
 O `ServiceEntry` sozinho não bloqueia nada: com o mesh em `ALLOW_ANY`, o que não está registrado continua saindo. Quem
 restringe é o `Sidecar` com `REGISTRY_ONLY`; antes de ligar, registre tudo o que o namespace usa fora do cluster

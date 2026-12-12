@@ -79,6 +79,21 @@ istio:
     #           - name: envoy
     #         match:
     #           mode: CLIENT
+  authorizationPolicies: {}
+    # AuthorizationPolicy (security.istio.io/v1) por namespace; o conteudo e o spec da AuthorizationPolicy, como esta.
+    # Para um Gateway (targetRefs), a namespace e a do Gateway.
+    # NOME_DA_AUTHORIZATION_POLICY:
+    #   NOME_DA_NAMESPACE:
+    #     targetRefs:               # ou selector (pods); sem os dois vale para o namespace inteiro
+    #       - kind: Gateway
+    #         group: gateway.networking.k8s.io
+    #         name: NOME_DO_GATEWAY
+    #     action: DENY
+    #     rules:
+    #       - to:
+    #           - operation:
+    #               hosts: ["app.example.com"]
+    #               paths: ["/admin", "/admin/*"]
 
 # Padrao (1.6.0): nenhum workload em default e kube-public (CIS Kubernetes Benchmark 5.7.4).
 # Para desligar num cluster: denyWorkloads.deny-workloads-in-default-namespaces: null
