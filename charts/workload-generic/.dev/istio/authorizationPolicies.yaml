@@ -9,6 +9,9 @@ istio:
       rules:
         - to:
             - operation:
+                # Port of the app in the pod. Without ports, a DENY with only HTTP attributes also denies all plain
+                # TCP traffic of the pod (Istio warning).
+                ports: ["80"]
                 hosts: ["app.example.com"]
                 paths: ["/admin", "/admin/*"]
     - name: allow-reports
@@ -19,5 +22,6 @@ istio:
                 namespaces: ["team-reports"]
           to:
             - operation:
+                ports: ["80"]
                 methods: ["GET"]
                 paths: ["/reports/*"]
