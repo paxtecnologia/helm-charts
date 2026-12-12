@@ -291,6 +291,29 @@ istio:
 
 Mais exemplos: [`.dev/istio/egress.yaml`](.dev/istio/egress.yaml).
 
+## Regras de acesso do Istio (`istio.authorizationPolicies`, 0.9.4)
+
+Uma `AuthorizationPolicy` (`security.istio.io/v1`) por item, **só para os pods do release** (precisa do sidecar do Istio nos pods):
+
+- nome `<fullname>-<name>`, `selector` nos pods do release;
+- `action` padrão `DENY` (também `ALLOW`, `AUDIT`, `CUSTOM`);
+- `rules` do jeito que está ([referência do Istio](https://istio.io/latest/docs/reference/config/security/authorization-policy/)).
+
+Quem confere é o sidecar do pod, depois do gateway: o `path` já chega reescrito (sem o prefixo que o `httpRoute` tirou) e o `Host` é o que o cliente mandou. Exemplo: negar um caminho de administração só para o nome público.
+
+```yaml
+istio:
+  authorizationPolicies:
+    - name: deny-public-admin
+      rules:
+        - to:
+            - operation:
+                hosts: ["app.example.com"]
+                paths: ["/admin", "/admin/*"]
+```
+
+Mais exemplos: [`.dev/istio/authorizationPolicies.yaml`](.dev/istio/authorizationPolicies.yaml).
+
 ## Secrets de cofre externo como arquivo (`secretProviderClass`)
 
 Monta segredos de um cofre externo (ex.: AWS Secrets Manager) como **arquivos** no pod, pelo Secrets Store CSI Driver. Exige o driver e o provider no cluster (no EKS, o add-on `aws-secrets-store-csi-driver-provider`). Sem `env`, **nenhum Secret do Kubernetes é criado**. Exemplos de todos os modos: [`.dev/secretProviderClass/aws.yaml`](.dev/secretProviderClass/aws.yaml).
