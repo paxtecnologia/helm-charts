@@ -66,6 +66,9 @@ Todos por namespace, no mesmo formato do `securityGroupPolicies`: `istio.<tipo>.
   jeito que está no values. Sem `selector` nem `targetRefs` vale para o namespace inteiro; com `targetRefs` para um
   `Gateway` (Gateway API), tem que ficar no namespace do Gateway e vale para o tráfego que entra por ele, com o path
   ainda sem reescrita. Uso típico: negar (`DENY`) caminhos administrativos quando o `Host` é o nome público.
+  **Declare sempre `ports`** na `operation` (a porta do listener do Gateway, ou a da aplicação no pod): sem porta, um
+  `DENY` só com atributos HTTP também nega todo o tráfego TCP puro no escopo, e o `helm upgrade` mostra o warning do
+  Istio. Exemplo em `.dev/istio/istio.yaml`.
 
 O `ServiceEntry` sozinho não bloqueia nada: com o mesh em `ALLOW_ANY`, o que não está registrado continua saindo. Quem
 restringe é o `Sidecar` com `REGISTRY_ONLY`; antes de ligar, registre tudo o que o namespace usa fora do cluster

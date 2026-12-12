@@ -43,5 +43,8 @@ istio:
         rules:
           - to:
               - operation:
+                  # Listener port of the Gateway. Without ports, a DENY with only HTTP attributes also denies all
+                  # plain TCP traffic in its scope (Istio warning).
+                  ports: ["80"]
                   hosts: ["app.example.com"]
                   paths: ["/admin", "/admin/*"]
