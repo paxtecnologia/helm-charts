@@ -483,6 +483,8 @@ istio:
   #     rules:                         # required, as is
   #       - to:
   #           - operation:
+  #               ports: ["80"]            # port of the app; without it a DENY with only HTTP attributes also
+  #                                        # denies all plain TCP traffic of the pod (Istio warning)
   #               hosts: ["app.example.com"]
   #               paths: ["/admin", "/admin/*"]
 

@@ -291,7 +291,7 @@ istio:
 
 Mais exemplos: [`.dev/istio/egress.yaml`](.dev/istio/egress.yaml).
 
-## Regras de acesso do Istio (`istio.authorizationPolicies`, 0.9.4)
+## Regras de acesso do Istio (`istio.authorizationPolicies`, 0.9.4; exemplos com `ports` na 0.9.5)
 
 Uma `AuthorizationPolicy` (`security.istio.io/v1`) por item, **só para os pods do release** (precisa do sidecar do Istio nos pods):
 
@@ -308,9 +308,12 @@ istio:
       rules:
         - to:
             - operation:
+                ports: ["80"]
                 hosts: ["app.example.com"]
                 paths: ["/admin", "/admin/*"]
 ```
+
+**Declare sempre `ports`** (a porta da aplicação no pod): sem porta, um `DENY` só com atributos HTTP (`hosts`, `paths`, `methods`) também nega todo o tráfego TCP puro do pod, e o `helm upgrade` mostra o warning do Istio (`configured AuthorizationPolicy will deny all traffic to TCP ports...`).
 
 Mais exemplos: [`.dev/istio/authorizationPolicies.yaml`](.dev/istio/authorizationPolicies.yaml).
 
