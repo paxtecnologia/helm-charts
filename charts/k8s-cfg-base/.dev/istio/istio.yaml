@@ -32,3 +32,16 @@ istio:
               - name: envoy
             match:
               mode: CLIENT
+  authorizationPolicies:
+    deny-public-admin:
+      gateway-ns:
+        targetRefs:
+          - kind: Gateway
+            group: gateway.networking.k8s.io
+            name: public
+        action: DENY
+        rules:
+          - to:
+              - operation:
+                  hosts: ["app.example.com"]
+                  paths: ["/admin", "/admin/*"]
