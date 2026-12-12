@@ -85,6 +85,22 @@ entries:
   k8s-cfg-base:
   - apiVersion: v2
     appVersion: 1.0.7
+    created: "2026-12-12T05:07:46.624752037Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      tags:
+      - bitnami-common
+      version: 2.*
+    description: A Helm chart for Kubernetes
+    digest: 44e50ea1763da55879606db40fef81ccd3c8bf3ac4032873a358c7de32ef1569
+    name: k8s-cfg-base
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/k8s-cfg-base-1.8.1/k8s-cfg-base-1.8.1.tgz
+    version: 1.8.1
+  - apiVersion: v2
+    appVersion: 1.0.7
     created: "2026-12-12T04:42:51.333493867Z"
     dependencies:
     - name: common
@@ -1480,6 +1496,20 @@ entries:
     version: 0.1.40
   workload-generic:
   - apiVersion: v2
+    created: "2026-12-12T05:07:46.843755979Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      version: 2.*
+    description: Generic workload (Deployment or CronJob) with one pod definition;
+      replaces ms-generic and cron-job
+    digest: c7462696c8124c931bb3d229372444dc778b00e00421ce9ad7007fdee695808e
+    name: workload-generic
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/workload-generic-0.9.5/workload-generic-0.9.5.tgz
+    version: 0.9.5
+  - apiVersion: v2
     created: "2026-12-12T04:42:51.527068708Z"
     dependencies:
     - name: common
@@ -1661,4 +1691,4 @@ entries:
     urls:
     - https://github.com/paxtecnologia/helm-charts/releases/download/workload-generic-0.1.0/workload-generic-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-12T04:42:51.527247337Z"
+generated: "2026-12-12T05:07:46.843909527Z"
