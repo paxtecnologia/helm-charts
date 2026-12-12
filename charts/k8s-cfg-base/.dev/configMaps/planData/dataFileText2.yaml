@@ -1,9 +1,9 @@
 configMaps:
   planData:
-    dataFile2:
+    data-file2:
       namespaces:
         - namespaces1
         - namespaces2
       data:
         fileName2: |
-          fileValeuText2
+          fileValueText2

@@ -1,5 +1,5 @@
 pvcs:
-  pvcMultiNamespace:
+  pvc-multi-namespace:
     namespaces: 
       - namespaces1
       - namespaces2
@@ -8,8 +8,8 @@ pvcs:
     resources:
       requests:
         storage: 10G
-  pvcMultiNamespacePvName:
+  pvc-multi-namespace-pv-name:
     namespaces: 
       - namespaces1
       - namespaces2
-    volumeName: "pvName"
+    volumeName: "pv-efs-1"

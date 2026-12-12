@@ -1,11 +1,11 @@
 pvcs:
-  pvcSingleNamespace:
-    namespace: singleNamespace
+  pvc-single-namespace:
+    namespace: single-namespace
     storageClassName: nfs-shd
     accessModes: ReadWriteMany
     resources:
       requests:
         storage: 10G
-  pvcSingleNamespacePvName:
-    namespace: singleNamespace
-    volumeName: "pvName"
+  pvc-single-namespace-pv-name:
+    namespace: single-namespace
+    volumeName: "pv-efs-1"
