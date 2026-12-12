@@ -1,0 +1,19 @@
+{{- include "workload-generic.useReleaseName" . }}
+{{- /* AuthorizationPolicy (security.istio.io/v1) only for the pods of this release: one per item of
+       istio.authorizationPolicies, selector on the pods of the release, action (default DENY) and rules as is
+       (https://istio.io/latest/docs/reference/config/security/authorization-policy/). Checked by the Istio sidecar of
+       the pods, so it needs the sidecar; the request is seen after the gateway (path already rewritten). */}}
+{{- range .Values.istio.authorizationPolicies }}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ printf "%s-%s" (include "common.names.fullname" $) (required "istio.authorizationPolicies[].name is required" .name) | trunc 63 | trimSuffix "-" }}
+  namespace: {{ template "common.names.namespace" $ }}
+  labels: {{- include "common.labels.standard" $ | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "common.labels.matchLabels" $ | nindent 6 }}
+  action: {{ .action | default "DENY" }}
+  rules: {{- toYaml (required "istio.authorizationPolicies[].rules is required" .rules) | nindent 4 }}
+{{- end }}

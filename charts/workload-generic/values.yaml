@@ -473,6 +473,18 @@ istio:
     # helm template without a cluster cannot render it. A change in the namespace list reaches the release only on its
     # next deploy. Empty: not used.
     namespaceSidecar: ""
+  # AuthorizationPolicy (security.istio.io/v1) only for the pods of this release, one per item: name
+  # <fullname>-<name>, selector on the pods of the release, action (default DENY) and rules as is. Checked by the Istio
+  # sidecar of the pods (needs the sidecar). Empty: none.
+  authorizationPolicies: []
+  # authorizationPolicies:
+  #   - name: deny-public-admin        # required
+  #     action: DENY                   # default DENY; ALLOW, AUDIT, CUSTOM
+  #     rules:                         # required, as is
+  #       - to:
+  #           - operation:
+  #               hosts: ["app.example.com"]
+  #               paths: ["/admin", "/admin/*"]
 
 calicoPolicy:
   # API of the Calico NetworkPolicy. Empty: crd.projectcalico.org/v1 when the cluster serves it (existing clusters),

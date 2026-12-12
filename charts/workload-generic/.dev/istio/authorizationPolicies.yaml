@@ -1,0 +1,23 @@
+# AuthorizationPolicy only for the pods of the release: deny an admin path on the public name, and allow only GET
+# from one namespace on another path.
+# helm template t . -f .dev/istio/authorizationPolicies.yaml
+podLabels:
+  sidecar.istio.io/inject: "true"
+istio:
+  authorizationPolicies:
+    - name: deny-public-admin
+      rules:
+        - to:
+            - operation:
+                hosts: ["app.example.com"]
+                paths: ["/admin", "/admin/*"]
+    - name: allow-reports
+      action: ALLOW
+      rules:
+        - from:
+            - source:
+                namespaces: ["team-reports"]
+          to:
+            - operation:
+                methods: ["GET"]
+                paths: ["/reports/*"]
