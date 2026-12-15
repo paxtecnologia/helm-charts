@@ -1,37 +1,34 @@
-# Exemplo: o namespace team-a só sai para os domínios registrados (HTTP e HTTPS) e para os Services do cluster.
+# Exemplo: o namespace team-a só sai para os domínios da empresa (HTTP e HTTPS), o banco e os Services dele mesmo.
 # helm template t . -f .dev/istio/istio.yaml
 istio:
-  serviceEntries:
+  egress:
+    # Compartilhado: o mesmo destino em mais de um namespace. Recurso: egress-company-domains.
     egress-company-domains:
-      team-a:
-        hosts:
-          - example.com
-          - "*.example.com"
-          - example.net
-          - "*.example.net"
-        ports:
-          - number: 443
-            protocol: TLS
-          - number: 80
-            protocol: HTTP
-    egress-database:
-      team-a:
-        hosts:
-          - db.example.internal
-        ports:
-          - number: 5432
-            protocol: TCP
-  sidecars:
-    registry-only:
-      team-a: {}
-  telemetries:
-    egress-access-log:
-      team-a:
-        accessLogging:
-          - providers:
-              - name: envoy
-            match:
-              mode: CLIENT
+      namespaces: [team-a, team-b]
+      serviceEntries:
+        default:
+          hosts:
+            - example.com
+            - "*.example.com"
+            - example.net
+            - "*.example.net"
+          ports:
+            - {number: 443, protocol: TLS}
+            - {number: 80, protocol: HTTP}
+    # De um dono só: tudo no bloco dele.
+    team-a:
+      namespaces: [team-a]
+      accessLog: true
+      sidecar:
+        - ./*
+      serviceEntries:
+        egress-database:
+          hosts: [db.example.internal]
+          ports: [{number: 5432, protocol: TCP}]
+        egress-legacy:
+          hosts: [legacy.addr.internal]
+          addresses: [192.0.2.10/32]
+          ports: [{number: 9000, endNumber: 9003, protocol: TCP}]
   authorizationPolicies:
     deny-public-admin:
       gateway-ns:

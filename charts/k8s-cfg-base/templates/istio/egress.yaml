@@ -1,0 +1,117 @@
+{{- /*
+Saida dos namespaces pelo Istio: um bloco por dono em .Values.istio.egress.
+  namespaces:      namespaces do bloco (lista)
+  sidecar:         lista de egress do Sidecar "default" de cada namespace, sempre REGISTRY_ONLY (um so por namespace)
+  accessLog:       true cria o Telemetry "egress-access-log" (access log do Envoy, so da saida)
+  serviceEntries:  um ServiceEntry por chave em cada namespace. O nome do recurso e a chave; com a chave "default", e o
+                   nome do bloco. ports: number, protocol (padrao TLS), name e endNumber (faixa de portas).
+resolution: sem valor, NONE com curinga ou addresses (o Istio nao aceita DNS nesses casos) e DNS nos outros.
+*/ -}}
+{{- $seen := dict }}
+{{- range $block, $conf := .Values.istio.egress }}
+{{- $path := printf "istio.egress.%s" $block }}
+{{- range $k, $_ := $conf }}
+{{- if not (has $k (list "namespaces" "sidecar" "accessLog" "serviceEntries")) }}{{- fail (printf "%s.%s: unknown field" $path $k) }}{{- end }}
+{{- end }}
+{{- if or (not (kindIs "slice" $conf.namespaces)) (empty $conf.namespaces) }}{{- fail (printf "%s.namespaces must be a list with at least one item" $path) }}{{- end }}
+{{- range $namespace := $conf.namespaces }}
+{{- range $key, $se := $conf.serviceEntries }}
+{{- $sePath := printf "%s.serviceEntries.%s" $path $key }}
+{{- $name := ternary $block $key (eq $key "default") }}
+{{- range $k, $_ := $se }}
+{{- if not (has $k (list "hosts" "ports" "addresses" "resolution" "location" "exportTo")) }}{{- fail (printf "%s.%s: unknown field" $sePath $k) }}{{- end }}
+{{- end }}
+{{- range $field := list "hosts" "ports" }}
+{{- $value := get $se $field }}
+{{- if or (not (kindIs "slice" $value)) (empty $value) }}{{- fail (printf "%s.%s must be a list with at least one item" $sePath $field) }}{{- end }}
+{{- end }}
+{{- $id := printf "ServiceEntry %s/%s" $namespace $name }}
+{{- if hasKey $seen $id }}{{- fail (printf "%s: %s already created by %s" $sePath $id (get $seen $id)) }}{{- end }}
+{{- $_ := set $seen $id $sePath }}
+{{- $none := not (empty $se.addresses) }}
+{{- range $se.hosts }}
+{{- if contains "*" . }}{{- $none = true }}{{- end }}
+{{- $id := printf "host %s in namespace %s" . $namespace }}
+{{- if hasKey $seen $id }}{{- fail (printf "%s: %s already registered by %s" $sePath $id (get $seen $id)) }}{{- end }}
+{{- $_ := set $seen $id $sePath }}
+{{- end }}
+---
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  hosts:
+    {{- range $se.hosts }}
+    - {{ . | quote }}
+    {{- end }}
+  {{- with $se.addresses }}
+  addresses:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  ports:
+    {{- $ports := dict }}
+    {{- range $se.ports }}
+    {{- $protocol := upper (default "TLS" .protocol) }}
+    {{- $portName := .name }}
+    {{- $first := int (required (printf "%s.ports[].number is required" $sePath) .number) }}
+    {{- $last := int (default $first .endNumber) }}
+    {{- if lt $last $first }}{{- fail (printf "%s.ports[]: endNumber %d is lower than number %d" $sePath $last $first) }}{{- end }}
+    {{- if and .name .endNumber }}{{- fail (printf "%s.ports[]: name cannot be used with endNumber" $sePath) }}{{- end }}
+    {{- range $number := untilStep $first (int (add $last 1)) 1 }}
+    {{- if hasKey $ports (toString $number) }}{{- fail (printf "%s.ports: port %d is repeated" $sePath $number) }}{{- end }}
+    {{- $_ := set $ports (toString $number) true }}
+    - number: {{ $number }}
+      name: {{ default (printf "%s-%d" (lower $protocol) $number) $portName }}
+      protocol: {{ $protocol }}
+    {{- end }}
+    {{- end }}
+  location: {{ default "MESH_EXTERNAL" $se.location }}
+  resolution: {{ default (ternary "NONE" "DNS" $none) $se.resolution }}
+  exportTo:
+    {{- toYaml (default (list ".") $se.exportTo) | nindent 4 }}
+{{- end }}
+{{- if hasKey $conf "sidecar" }}
+{{- if or (not (kindIs "slice" $conf.sidecar)) (empty $conf.sidecar) }}{{- fail (printf "%s.sidecar must be a list with at least one item" $path) }}{{- end }}
+{{- $id := printf "Sidecar of namespace %s" $namespace }}
+{{- if hasKey $seen $id }}{{- fail (printf "%s: %s already created by %s" $path $id (get $seen $id)) }}{{- end }}
+{{- $_ := set $seen $id $path }}
+---
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: default
+  namespace: {{ $namespace }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  egress:
+    - hosts:
+        {{- toYaml $conf.sidecar | nindent 8 }}
+  outboundTrafficPolicy:
+    mode: REGISTRY_ONLY
+{{- end }}
+{{- if $conf.accessLog }}
+{{- $id := printf "Telemetry of namespace %s" $namespace }}
+{{- if hasKey $seen $id }}{{- fail (printf "%s: %s already created by %s" $path $id (get $seen $id)) }}{{- end }}
+{{- $_ := set $seen $id $path }}
+---
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: egress-access-log
+  namespace: {{ $namespace }}
+  labels:
+    release/name: "{{ $.Release.Name }}"
+spec:
+  accessLogging:
+  - match:
+      mode: CLIENT
+    providers:
+    - name: envoy
+{{- end }}
+{{- end }}
+{{- end }}

@@ -2,6 +2,10 @@
 
 Versão 1.0.0 é incompativel com as anteriores
 
+Versão 2.0.0 é incompativel com as anteriores: `istio.serviceEntries`, `istio.sidecars` e `istio.telemetries` deixaram de
+existir e são **ignorados sem erro**; o conteúdo deles vai para `istio.egress`. Troque o values junto com a versão, senão
+o `helm upgrade` apaga esses recursos do cluster.
+
 ## Como testar para desenvolver
 
 ```shell
@@ -47,33 +51,46 @@ em namespaces diferentes pode entregar security groups diferentes para o mesmo l
 
 Exemplo em `.dev/securityGroupPolicies/securityGroupPolicies.yaml`.
 
-## Istio (`istio.serviceEntries`, `istio.sidecars`, `istio.telemetries` e `istio.authorizationPolicies`)
+## Istio (`istio.egress` e `istio.authorizationPolicies`)
 
-Todos por namespace, no mesmo formato do `securityGroupPolicies`: `istio.<tipo>.<nome>.<namespace>`.
+### Saída dos namespaces (`istio.egress`, 2.0.0)
 
-- **`istio.serviceEntries`** cria um `ServiceEntry` (`networking.istio.io/v1`): `hosts` (aceita curinga; `*.example.com`
-  não cobre `example.com`, ponha os dois), `ports` (protocolo padrão `TLS`; para HTTP, `HTTP`), `exportTo` padrão `["."]`.
-  `resolution` padrão `NONE` quando algum host tem curinga (o Istio não aceita `DNS` com curinga) e `DNS` nos outros casos.
-  Com curinga, o Envoy reconhece o destino pelo SNI (TLS) ou pelo `Host` (HTTP).
-- **`istio.sidecars`** cria um `Sidecar`: `outboundTrafficPolicy` padrão `REGISTRY_ONLY` e `egressHosts` padrão `*/*`
-  (Services do cluster e `ServiceEntry` exportados para o namespace). Sem `workloadSelector` vale para o namespace
-  inteiro (o Istio aceita só um desses por namespace); um `Sidecar` com `workloadSelector` vale no lugar dele para os
+Um bloco por dono (a ferramenta, a aplicação ou o destino compartilhado), com tudo o que ele usa para sair:
+`istio.egress.<bloco>`, com a lista `namespaces` e uma ou mais destas partes:
+
+- **`serviceEntries`** cria um `ServiceEntry` (`networking.istio.io/v1`) por chave em cada namespace. O nome do recurso é
+  a chave; com a chave `default`, é o nome do bloco. `hosts` aceita curinga (`*.example.com` não cobre `example.com`,
+  ponha os dois). `ports` tem protocolo padrão `TLS` (para HTTP, `HTTP`) e aceita faixa com `endNumber`. `exportTo` padrão
+  `["."]`. `resolution` padrão `NONE` quando há curinga ou `addresses` e `DNS` nos outros casos. Com curinga, o Envoy
+  reconhece o destino pelo SNI (TLS) ou pelo `Host` (HTTP).
+- **`sidecar`** cria o `Sidecar` `default` do namespace, sempre `REGISTRY_ONLY`: os pods só saem para os itens da lista
+  (`<namespace>/<host>`). Um `Sidecar` com `workloadSelector` (ex.: o do `workload-generic`) vale no lugar dele para os
   pods que seleciona.
-- **`istio.telemetries`** (1.7.0) cria um `Telemetry` (`telemetry.istio.io/v1`) com o `spec` do jeito que está no
-  values. Uso típico: access log do Envoy só da saída (`match.mode: CLIENT`) de um namespace, para levantar os
-  destinos antes de ligar o `REGISTRY_ONLY` e para ver o que ele bloqueia (`BlackHoleCluster`) depois.
+- **`accessLog: true`** cria o `Telemetry` `egress-access-log` (`telemetry.istio.io/v1`): access log do Envoy só da saída,
+  para ver os destinos e o que o `REGISTRY_ONLY` bloqueia (`BlackHoleCluster`).
+
+O que é de um namespace só fica no bloco do dono; o que é de vários fica em um bloco próprio, com todos na lista
+`namespaces`. Um bloco fica em um arquivo de values só: em dois, as listas do último substituem as do primeiro.
+
+O render falha com campo desconhecido, lista vazia, porta repetida, recurso repetido, o mesmo host duas vezes no namespace
+(o istiod rejeita a cópia) ou `sidecar` em dois blocos para o mesmo namespace.
+
+O `ServiceEntry` sozinho não bloqueia nada: com o mesh em `ALLOW_ANY`, o que não está registrado continua saindo. Quem
+restringe é o `Sidecar` com `REGISTRY_ONLY`; antes de ligar, registre tudo o que o namespace usa fora do cluster
+(inclusive bancos por TCP). A saída de rede (Calico, security group) continua precisando estar liberada: o Istio
+decide pelo nome, a rede pelo IP e porta. Precisa do Istio (CRDs `networking.istio.io`) e do sidecar nos pods.
+
+### Regras de acesso (`istio.authorizationPolicies`)
+
+Por namespace, no mesmo formato do `securityGroupPolicies`: `istio.authorizationPolicies.<nome>.<namespace>`.
+
 - **`istio.authorizationPolicies`** (1.8.0) cria uma `AuthorizationPolicy` (`security.istio.io/v1`) com o `spec` do
   jeito que está no values. Sem `selector` nem `targetRefs` vale para o namespace inteiro; com `targetRefs` para um
   `Gateway` (Gateway API), tem que ficar no namespace do Gateway e vale para o tráfego que entra por ele, com o path
   ainda sem reescrita. Uso típico: negar (`DENY`) caminhos administrativos quando o `Host` é o nome público.
   **Declare sempre `ports`** na `operation` (a porta do listener do Gateway, ou a da aplicação no pod): sem porta, um
   `DENY` só com atributos HTTP também nega todo o tráfego TCP puro no escopo, e o `helm upgrade` mostra o warning do
-  Istio. Exemplo em `.dev/istio/istio.yaml`.
-
-O `ServiceEntry` sozinho não bloqueia nada: com o mesh em `ALLOW_ANY`, o que não está registrado continua saindo. Quem
-restringe é o `Sidecar` com `REGISTRY_ONLY`; antes de ligar, registre tudo o que o namespace usa fora do cluster
-(inclusive bancos por TCP). A saída de rede (Calico, security group) continua precisando estar liberada: o Istio
-decide pelo nome, a rede pelo IP e porta. Precisa do Istio (CRDs `networking.istio.io`) e do sidecar nos pods.
+  Istio.
 
 Exemplo em `.dev/istio/istio.yaml`.
 

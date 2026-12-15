@@ -43,42 +43,31 @@ securityGroupPolicies: {}
   #       - sg-YYYYYYYY           # SG do cluster (DNS, probes, mesh); o SG do pod substitui o do node
 
 istio:
-  serviceEntries: {}
-    # ServiceEntry (networking.istio.io/v1) por namespace: destinos de fora do cluster no registro do mesh.
-    # Sozinho nao bloqueia nada; quem bloqueia e o Sidecar com REGISTRY_ONLY (istio.sidecars).
-    # NOME_DO_SERVICEENTRY:
-    #   NOME_DA_NAMESPACE:
-    #     hosts:                    # obrigatorio; aceita curinga (*.example.com nao cobre example.com)
-    #       - example.com
-    #       - "*.example.com"
-    #     ports:                    # obrigatorio
-    #       - number: 443
-    #         protocol: TLS         # default TLS; HTTP, HTTPS, TCP...
-    #       - number: 80
-    #         protocol: HTTP
-    #     addresses: []             # opcional (IP/CIDR; para TCP sem nome)
-    #     location: MESH_EXTERNAL   # default MESH_EXTERNAL
-    #     resolution: NONE|DNS|STATIC   # default NONE com curinga, DNS sem
-    #     exportTo: ["."]           # default ["."] (so o proprio namespace)
-  sidecars: {}
-    # Sidecar (networking.istio.io/v1) por namespace. Sem workloadSelector vale para o namespace inteiro
-    # (so um por namespace); com workloadSelector, para os pods selecionados.
-    # NOME_DO_SIDECAR:
-    #   NOME_DA_NAMESPACE:
-    #     workloadSelector:         # opcional
-    #       labels:
-    #         LABEL: VALOR
-    #     egressHosts: ["*/*"]      # default */* (Services do cluster e ServiceEntry exportados)
-    #     outboundTrafficPolicy: REGISTRY_ONLY|ALLOW_ANY   # default REGISTRY_ONLY
-  telemetries: {}
-    # Telemetry (telemetry.istio.io/v1) por namespace; o conteudo e o spec do Telemetry, como esta.
-    # NOME_DO_TELEMETRY:
-    #   NOME_DA_NAMESPACE:
-    #     accessLogging:            # ex.: access log do Envoy so da saida (CLIENT) dos pods do namespace
-    #       - providers:
-    #           - name: envoy
-    #         match:
-    #           mode: CLIENT
+  egress: {}
+    # Saida dos namespaces pelo Istio, um bloco por dono (2.0.0). Um bloco pode ter so uma das partes (ex.: so sidecar,
+    # para varios namespaces com a mesma lista; so serviceEntries, para um destino de varios namespaces).
+    # NOME_DO_BLOCO:
+    #   namespaces:                 # obrigatorio: namespaces onde os recursos do bloco sao criados
+    #     - NOME_DA_NAMESPACE
+    #   accessLog: true             # opcional: Telemetry "egress-access-log" (access log do Envoy, so da saida)
+    #   sidecar:                    # opcional: Sidecar "default", REGISTRY_ONLY; so sai para esta lista (NAMESPACE/HOST)
+    #     - ./*                     # um Sidecar por namespace: a namespace so pode ter sidecar em um bloco
+    #     - OUTRA_NAMESPACE/*
+    #   serviceEntries:             # opcional: um ServiceEntry por chave, em cada namespace
+    #     NOME_DO_DESTINO:          # nome do recurso; com a chave "default", o nome e o do bloco
+    #       hosts:                  # obrigatorio; aceita curinga (*.example.com nao cobre example.com)
+    #         - example.com
+    #         - "*.example.com"
+    #       ports:                  # obrigatorio
+    #         - number: 443
+    #           protocol: TLS       # default TLS; HTTP, HTTPS, TCP...
+    #         - number: 9000        # faixa: uma porta por numero, de 9000 a 9010
+    #           endNumber: 9010
+    #           protocol: TCP
+    #       addresses: []           # opcional (IP/CIDR; para destino sem nome)
+    #       location: MESH_EXTERNAL # default MESH_EXTERNAL
+    #       resolution: NONE|DNS|STATIC   # default NONE com curinga ou addresses, DNS sem
+    #       exportTo: ["."]         # default ["."] (so o proprio namespace)
   authorizationPolicies: {}
     # AuthorizationPolicy (security.istio.io/v1) por namespace; o conteudo e o spec da AuthorizationPolicy, como esta.
     # Para um Gateway (targetRefs), a namespace e a do Gateway.
