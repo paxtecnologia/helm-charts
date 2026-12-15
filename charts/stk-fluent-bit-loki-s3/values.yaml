@@ -52,6 +52,7 @@ fluent-bit:
           Kube_Tag_Prefix kube.
           Regex_Parser kube-custom-tag
           Kube_Meta_Cache_TTL 3600
+          Buffer_Size 128k
           K8S-Logging.Parser On
           K8S-Logging.Exclude On
 
