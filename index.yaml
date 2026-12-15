@@ -21,6 +21,22 @@ entries:
   k8s-cfg-base:
   - apiVersion: v2
     appVersion: 1.0.7
+    created: "2026-12-15T17:06:39.794606443Z"
+    dependencies:
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      tags:
+      - bitnami-common
+      version: 2.*
+    description: A Helm chart for Kubernetes
+    digest: cc1aaf896314f4a15172ed18478fadf49be5667bfe45d0fc4581e61c6c5e057d
+    name: k8s-cfg-base
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/k8s-cfg-base-2.0.0/k8s-cfg-base-2.0.0.tgz
+    version: 2.0.0
+  - apiVersion: v2
+    appVersion: 1.0.7
     created: "2026-12-12T05:10:37.592769644Z"
     dependencies:
     - name: common
@@ -795,4 +811,4 @@ entries:
     urls:
     - https://github.com/paxtecnologia/helm-charts/releases/download/workload-generic-0.1.0/workload-generic-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-15T14:38:57.058229195Z"
+generated: "2026-12-15T17:06:39.794675682Z"
