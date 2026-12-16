@@ -214,6 +214,11 @@ loki:
         s3forcepathstyle: false
     ingester:
       chunk_encoding: snappy
+      wal:
+        # The write pods have no persistent volume here: the WAL is lost when the pod is replaced, so a rollout of all of
+        # them loses the logs still in memory. Sends them to S3 before shutting down.
+        # https://grafana.com/docs/loki/latest/operations/storage/wal/
+        flush_on_shutdown: true
     pattern_ingester:
       enabled: true
     limits_config:
