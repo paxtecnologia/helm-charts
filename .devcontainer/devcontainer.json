@@ -13,7 +13,8 @@
                 "mhutchie.git-graph",
                 "donjayamanne.githistory",
                 "ms-azuretools.vscode-docker",
-                "esbenp.prettier-vscode"
+                "esbenp.prettier-vscode",
+                "Anthropic.claude-code"
             ],
         }
     },
