@@ -21,6 +21,11 @@ fluent-bit:
     host: ""            # empty: loki-write.<release namespace>.svc.cluster.local
     port: 3100
     extraLabels: {}     # added to namespace and container, e.g. cluster: my-cluster
+    # true: every label of the pod becomes a label of Loki, and stays in the text too. false: only recordLabels do.
+    autoKubernetesLabels: true
+    recordLabels: {}    # label of Loki: field of the record, which leaves the text, e.g. app: $kubernetes['labels']['app']
+    removeKeys: []      # fields of the record left out of the text, e.g. $kubernetes['annotations']['my-annotation']
+    extraFilters: ""    # more [FILTER] blocks, as text, after the ones of the chart
     extraOptions: {}    # more options of the loki output, e.g. tenant_id: my-tenant
     extraOutputs: ""    # more [OUTPUT] blocks, as text
     queueSize: 2G       # disk queue of each node while Loki does not accept the logs; when full, the oldest are dropped
@@ -106,6 +111,10 @@ fluent-bit:
           Match kube.*
           script /fluent-bit/scripts/namespace_filter.lua
           call namespace_filter
+      {{- with .Values.lokiOutput.extraFilters }}
+
+      {{- tpl . $ | nindent 0 }}
+      {{- end }}
 
     # Do not copy this block to the values of a cluster: it would stop receiving the changes made here. Extend it with
     # lokiOutput (above). Only options accepted by the loki output built in fluent-bit 5.
@@ -119,8 +128,11 @@ fluent-bit:
           # Keeps trying: the limit is the size of the queue. Loki answers 400 to what it will never accept: not retried.
           Retry_Limit no_limits
           storage.total_limit_size {{ .Values.lokiOutput.queueSize }}
-          auto_kubernetes_labels true
-          Labels namespace=$kubernetes['namespace_name'],container=$kubernetes['container_name']{{ range $k, $v := .Values.lokiOutput.extraLabels }},{{ $k }}={{ $v }}{{ end }}
+          auto_kubernetes_labels {{ .Values.lokiOutput.autoKubernetesLabels }}
+          Labels namespace=$kubernetes['namespace_name'],container=$kubernetes['container_name']{{ range $k, $v := .Values.lokiOutput.extraLabels }},{{ $k }}={{ $v }}{{ end }}{{ range $k, $v := .Values.lokiOutput.recordLabels }},{{ $k }}={{ $v }}{{ end }}
+          {{- with .Values.lokiOutput.removeKeys }}
+          remove_keys {{ join "," . }}
+          {{- end }}
           {{- range $k, $v := .Values.lokiOutput.extraOptions }}
           {{ $k }} {{ $v }}
           {{- end }}

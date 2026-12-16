@@ -23,9 +23,41 @@ Cada etiqueta nova multiplica os streams do Loki: use só valores que variam pou
 
 Atualizando da 0.2 para a 0.3: o values que já tem `config.outputs` continua valendo no lugar do bloco do chart. Para passar a usar o do chart, apague esse bloco e informe o `lokiOutput`.
 
+### Campo do log: etiqueta, texto ou fora
+
+Por padrão, todo label do pod vira etiqueta do Loki e continua também no texto do log (`autoKubernetesLabels: true`). Com muitos labels, isso repete dado em toda linha e multiplica os streams. Para escolher campo a campo:
+
+```yaml
+fluent-bit:
+  lokiOutput:
+    autoKubernetesLabels: false
+    recordLabels:         # etiqueta: campo do log. O campo sai do texto
+      app: $kubernetes['labels']['app']
+      app_kubernetes_io_name: $kubernetes['labels']['app.kubernetes.io/name']
+      method: $label_method
+    removeKeys:           # campos que saem do texto
+      - $kubernetes['docker_id']
+      - $kubernetes['annotations']['checksum/config']
+    extraFilters: |       # outros blocos [FILTER], depois dos filtros do chart
+      [FILTER]
+          Name modify
+          Match kube.*
+          Copy method label_method
+```
+
+- `namespace` e `container` são sempre etiquetas. O campo que não está em nenhuma das listas fica só no texto.
+- **Etiqueta e texto ao mesmo tempo:** copie o campo com um filtro `modify` e use a cópia na etiqueta, como o `method` acima. O original fica no texto.
+- **`service_name`:** o Loki o cria a partir de etiquetas como `app` e `app_kubernetes_io_name`. Sem nenhuma delas, ele usa o nome do container.
+- **Campo que não existe no log:** a etiqueta não é criada, e a linha segue normal.
+- Só vale para os logs novos. Os `recordLabels` e o `removeKeys` não se aplicam ao log do kubelet.
+
 ### Fila em disco do fluent-bit
 
 Enquanto o Loki não aceita os logs (fora do ar ou acima do limite de entrada), o fluent-bit guarda os lotes em `/var/log/flb-storage/`, no disco do nó, e tenta de novo a cada 60 segundos no máximo, sem limite de tentativas. A fila sobrevive ao reinício do pod. O teto é `lokiOutput.queueSize`, por nó: quando enche, o lote mais antigo é descartado e conta em `fluentbit_output_dropped_records_total`. Dimensione pelo volume de log do nó e pelo tempo que o Loki pode ficar fora.
+
+### Atualizando da 0.4 para a 0.5
+
+Nada muda sem as opções novas do `lokiOutput` (`autoKubernetesLabels`, `recordLabels`, `removeKeys` e `extraFilters`). Quem tem `config.filters` ou `config.outputs` copiado no values não recebe essas opções: apague a cópia.
 
 ### Atualizando da 0.3 para a 0.4
 
