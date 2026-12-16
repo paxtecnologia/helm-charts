@@ -16,11 +16,24 @@ fluent-bit:
     extraOutputs: ""      # outros blocos [OUTPUT], em texto
     host: ""              # vazio: loki-write.<namespace do release>.svc.cluster.local
     port: 3100
+    queueSize: 2G         # fila em disco de cada nó
 ```
 
 Cada etiqueta nova multiplica os streams do Loki: use só valores que variam pouco. `container` separa o log da aplicação do log do sidecar no mesmo pod: `{namespace="my-namespace", container="istio-proxy"}`.
 
 Atualizando da 0.2 para a 0.3: o values que já tem `config.outputs` continua valendo no lugar do bloco do chart. Para passar a usar o do chart, apague esse bloco e informe o `lokiOutput`.
+
+### Fila em disco do fluent-bit
+
+Enquanto o Loki não aceita os logs (fora do ar ou acima do limite de entrada), o fluent-bit guarda os lotes em `/var/log/flb-storage/`, no disco do nó, e tenta de novo a cada 60 segundos no máximo, sem limite de tentativas. A fila sobrevive ao reinício do pod. O teto é `lokiOutput.queueSize`, por nó: quando enche, o lote mais antigo é descartado e conta em `fluentbit_output_dropped_records_total`. Dimensione pelo volume de log do nó e pelo tempo que o Loki pode ficar fora.
+
+### Atualizando da 0.3 para a 0.4
+
+- **IRSA:** a anotação de exemplo saiu da ServiceAccount. Quem usa IRSA informa a sua em `loki.serviceAccount.annotations`; com EKS Pod Identity, não há o que informar.
+- **`config.outputs` copiado no values:** o bloco copiado continua com o `Retry_Limit` antigo e sem teto de disco. Troque pelo `lokiOutput`.
+- **`config.filters` copiado no values:** tire o filtro que chama `all_kube_custom.lua`. O script não existe mais, e o fluent-bit não sobe sem ele.
+- **`config.service` copiado no values:** acrescente `storage.path`, sem ele a fila em disco não funciona.
+- **Memória:** `write` e `read` passam a ter request de 768Mi e limite de 2Gi.
 
 ### S3 Buckets
 O Loki precisa de 2 buckets: chunks e ruler
