@@ -103,6 +103,22 @@ Cada probe pode ser desligada ou trocada por um comando:
 | `probe.livenessProbe.path` / `probe.readinessProbe.path` | caminho HTTP; vazio = `probe.liveness` / `probe.readiness` (formato antigo, continua valendo) e depois `probe.path` |
 | `probe.<livenessProbe, readinessProbe, startupProbe>.exec.command` | checa por comando em vez de `httpGet` |
 
+## Encerramento do pod (`container.lifecycle`)
+
+Quando o pod é trocado, o Kubernetes tira o pod do Service e manda a aplicação encerrar ao mesmo tempo. Se ela fecha na hora, as requisições em andamento e as que ainda chegam ao pod falham. Um `preStop` com espera adia a ordem de encerrar: o pod sai do Service e termina o que tem antes.
+
+`container.lifecycle` (vazio por padrão) vai como está para o container. O `sleep` nativo exige Kubernetes 1.30 ou mais novo e não precisa de shell na imagem:
+
+```yaml
+container:
+  lifecycle:
+    preStop:
+      sleep:
+        seconds: 10
+```
+
+A espera conta nos 30s do `terminationGracePeriodSeconds`: `preStop` mais o tempo que a aplicação leva para encerrar precisa caber neles, senão o container é morto.
+
 ## Deployment sem porta
 
 Para um processo que não abre porta (por exemplo, um agente que só faz conexões de saída): `container.port: null` tira a porta `http-app` e `service.enabled: false` não cria o Service nem o Pod de `helm test`. `serviceMonitor`, `ingress` e `httpRoute` dependem do Service e precisam estar desligados (o render falha se algum estiver ligado). Exemplo completo em `.dev/deployment/noPort.yaml`:
