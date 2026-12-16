@@ -3,6 +3,25 @@
 https://github.com/grafana/loki/blob/main/production/helm/loki/values.yaml
 
 
+### Saída do fluent-bit para o Loki
+
+O bloco `fluent-bit.config.outputs` já vem pronto: envia para o `loki-write` do namespace do release, com as etiquetas `namespace`, `container` e os labels do pod. Não copie o bloco para o values do cluster: quem copia deixa de receber o que mudar aqui. Acrescente o que é do cluster em `fluent-bit.lokiOutput`:
+
+```yaml
+fluent-bit:
+  lokiOutput:
+    extraLabels:          # somadas às etiquetas do chart
+      cluster: my-cluster
+    extraOptions: {}      # opções a mais da saída loki (ex.: tenant_id)
+    extraOutputs: ""      # outros blocos [OUTPUT], em texto
+    host: ""              # vazio: loki-write.<namespace do release>.svc.cluster.local
+    port: 3100
+```
+
+Cada etiqueta nova multiplica os streams do Loki: use só valores que variam pouco. `container` separa o log da aplicação do log do sidecar no mesmo pod: `{namespace="my-namespace", container="istio-proxy"}`.
+
+Atualizando da 0.2 para a 0.3: o values que já tem `config.outputs` continua valendo no lugar do bloco do chart. Para passar a usar o do chart, apague esse bloco e informe o `lokiOutput`.
+
 ### S3 Buckets
 O Loki precisa de 2 buckets: chunks e ruler
 

@@ -16,6 +16,14 @@ fluent-bit:
       mountPath: /fluent-bit/config-map
       readOnly: true
 
+  # Output to Loki: what each cluster adds to the block config.outputs, without copying it.
+  lokiOutput:
+    host: ""            # empty: loki-write.<release namespace>.svc.cluster.local
+    port: 3100
+    extraLabels: {}     # added to namespace and container, e.g. cluster: my-cluster
+    extraOptions: {}    # more options of the loki output, e.g. tenant_id: my-tenant
+    extraOutputs: ""    # more [OUTPUT] blocks, as text
+
   config:
     inputs: |
       [INPUT]
@@ -84,33 +92,39 @@ fluent-bit:
           script /fluent-bit/scripts/all_kube_custom.lua
           call all_kube_custom
 
+    # Do not copy this block to the values of a cluster: it would stop receiving the changes made here. Extend it with
+    # lokiOutput (above). Only options accepted by the loki output built in fluent-bit 5.
     outputs: |
       [OUTPUT]
           Name loki
           Match kube.*
-          Host <loki  distributor svc>
+          Host {{ .Values.lokiOutput.host | default (printf "loki-write.%s.svc.cluster.local" .Release.Namespace) }}
+          Port {{ .Values.lokiOutput.port }}
           Workers 6
           Retry_Limit 5
-          Batch_Size 2000
-          Batch_Wait 2s
-          Connection_Timeout 10s
-          Keep_Alive On
           auto_kubernetes_labels true
-          tenant_id <EKS Cluster Name>
-          Labels namespace=$kubernetes['namespace_name'],nginx_host=$nginx_host
+          Labels namespace=$kubernetes['namespace_name'],container=$kubernetes['container_name']{{ range $k, $v := .Values.lokiOutput.extraLabels }},{{ $k }}={{ $v }}{{ end }}
+          {{- range $k, $v := .Values.lokiOutput.extraOptions }}
+          {{ $k }} {{ $v }}
+          {{- end }}
 
       [OUTPUT]
           Name loki
           Match host.*
-          Host <loki  distributor svc>
+          Host {{ .Values.lokiOutput.host | default (printf "loki-write.%s.svc.cluster.local" .Release.Namespace) }}
+          Port {{ .Values.lokiOutput.port }}
           Workers 6
           Retry_Limit 5
-          Batch_Size 2000
-          Batch_Wait 2s
-          Connection_Timeout 10s
-          Keep_Alive On
-          auto_kubernetes_labels true
-          tenant_id <EKS Cluster Name>
+          {{- with .Values.lokiOutput.extraLabels }}
+          Labels {{ range $i, $k := keys . | sortAlpha }}{{ if $i }},{{ end }}{{ $k }}={{ get $.Values.lokiOutput.extraLabels $k }}{{ end }}
+          {{- end }}
+          {{- range $k, $v := .Values.lokiOutput.extraOptions }}
+          {{ $k }} {{ $v }}
+          {{- end }}
+      {{- with .Values.lokiOutput.extraOutputs }}
+
+      {{- tpl . $ | nindent 0 }}
+      {{- end }}
 
     customParsers: |
       [PARSER]
