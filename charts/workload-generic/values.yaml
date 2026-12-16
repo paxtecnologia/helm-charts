@@ -64,6 +64,13 @@ container:
   # args:
   #   - "--config=/etc/app/config.yaml"
   #   - "--verbose"
+  # Kubernetes lifecycle hooks (postStart, preStop), copied as is. preStop counts towards the 30s of
+  # terminationGracePeriodSeconds.
+  lifecycle: {}
+  # lifecycle:
+  #   preStop:
+  #     sleep:
+  #       seconds: 10
   extra:
     ports: []
 

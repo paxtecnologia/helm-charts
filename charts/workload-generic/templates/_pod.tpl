@@ -150,6 +150,10 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment and 
             initialDelaySeconds: {{ .Values.probe.initialDelaySeconds }}
           {{- end }}
           {{- end }}
+          {{- with .Values.container.lifecycle }}
+          lifecycle:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           {{- if or .Values.containers.volumeMounts.extra.enabled .Values.secretProviderClass.enabled .Values.configMap.injectFile.enabled .Values.volumes.persistentVolumeClaim.enabled }}
