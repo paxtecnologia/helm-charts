@@ -565,6 +565,23 @@ entries:
   stk-fluent-bit-loki-s3:
   - apiVersion: v2
     appVersion: 1.16.1
+    created: "2026-12-16T01:27:30.334086045Z"
+    dependencies:
+    - name: fluent-bit
+      repository: https://fluent.github.io/helm-charts/
+      version: 0.*
+    - name: loki
+      repository: https://grafana.github.io/helm-charts/
+      version: 7.*
+    description: A Helm chart for Kubernetes
+    digest: b2083b92312ef106345d06324cc97b2c998ace97d7b3c7e4946c49281835d243
+    name: stk-fluent-bit-loki-s3
+    type: application
+    urls:
+    - https://github.com/paxtecnologia/helm-charts/releases/download/stk-fluent-bit-loki-s3-0.3.0/stk-fluent-bit-loki-s3-0.3.0.tgz
+    version: 0.3.0
+  - apiVersion: v2
+    appVersion: 1.16.1
     created: "2026-12-16T00:16:52.577513967Z"
     dependencies:
     - name: fluent-bit
@@ -842,4 +859,4 @@ entries:
     urls:
     - https://github.com/paxtecnologia/helm-charts/releases/download/workload-generic-0.1.0/workload-generic-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-16T01:20:24.132085984Z"
+generated: "2026-12-16T01:27:30.334142259Z"
