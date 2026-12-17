@@ -235,11 +235,16 @@ kubePrometheusStack:
       monitor:
         enabled: true
         interval: "10s"
+        # Node name in every node-exporter metric, for the Lens types that read it from the metric instead of joining
+        # with kube_pod_info: node (Helm) and kubernetes_node (Helm 14.x and Lens).
         # https://github.com/lensapp/lens/issues/6541
-        metricRelabelings:
+        # It has to be relabelings: the __meta_ labels no longer exist in metricRelabelings.
+        relabelings:
           - action: replace
-            regex: (.*)
-            replacement: $1
+            sourceLabels:
+              - __meta_kubernetes_pod_node_name
+            targetLabel: node
+          - action: replace
             sourceLabels:
               - __meta_kubernetes_pod_node_name
             targetLabel: kubernetes_node
