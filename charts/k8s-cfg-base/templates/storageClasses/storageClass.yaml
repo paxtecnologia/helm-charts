@@ -11,9 +11,14 @@ metadata:
   name: {{ $name }}
   labels:
     release/name: "{{ $.Release.Name }}"
-  {{- if $sc.isDefault }}
+  {{- if or $sc.isDefault $.Values.keep }}
   annotations:
+    {{- if $sc.isDefault }}
     storageclass.kubernetes.io/is-default-class: "true"
+    {{- end }}
+    {{- if $.Values.keep }}
+    helm.sh/resource-policy: keep
+    {{- end }}
   {{- end }}
 provisioner: {{ required (printf "storageClasses.%s.provisioner is required" $name) $sc.provisioner }}
 {{- with $sc.parameters }}

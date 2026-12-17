@@ -22,6 +22,7 @@ Todos os campos estão comentados no `values.yaml`, e há exemplos prontos em `.
 
 ## Atualizar de versão
 
+- **2.1.0:** `keep` (padrão `false`).
 - **2.0.0 (incompatível):** `istio.serviceEntries`, `istio.sidecars` e `istio.telemetries` viraram `istio.egress`. As chaves antigas são **ignoradas sem erro**: troque o values junto com a versão, senão o `helm upgrade` apaga esses recursos do cluster.
 - **1.6.0:** a policy que proíbe workloads em `default` e `kube-public` passou a vir ligada.
 - **1.0.0 (incompatível)** com as anteriores.
@@ -31,6 +32,15 @@ Todos os campos estão comentados no `values.yaml`, e há exemplos prontos em `.
 `namespaces` cria os namespaces com as labels e annotations de cada um. Todos saem com `helm.sh/resource-policy: keep`: `helm uninstall`, ou tirar o namespace do values, **não** apaga o namespace nem o que está dentro dele.
 
 Para assumir um namespace que já existe, use `--take-ownership` uma vez no `helm upgrade --install` (Helm 3.17 ou mais novo).
+
+## Passar recursos para outro release (`keep`)
+
+O Helm apaga o recurso que sai do values de um release, mesmo que outro release já tenha assumido o recurso com `--take-ownership`. Ele não confere de quem é o recurso. Com `keep: true` (padrão `false`), todos os recursos do release saem com `helm.sh/resource-policy: keep`, e o Helm pula o recurso em vez de apagar.
+
+1. Deploy do release antigo com `keep: true`.
+2. Deploy do release novo com os recursos e `--take-ownership`.
+3. Deploy do release antigo sem os recursos: o Helm não os apaga.
+4. Deploy do release antigo com `keep: false`.
 
 ## Namespaces sem workloads (`denyWorkloads`)
 

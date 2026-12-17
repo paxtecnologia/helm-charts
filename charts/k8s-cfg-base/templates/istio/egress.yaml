@@ -43,6 +43,10 @@ metadata:
   namespace: {{ $namespace }}
   labels:
     release/name: "{{ $.Release.Name }}"
+  {{- if $.Values.keep }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
 spec:
   hosts:
     {{- range $se.hosts }}
@@ -87,6 +91,10 @@ metadata:
   namespace: {{ $namespace }}
   labels:
     release/name: "{{ $.Release.Name }}"
+  {{- if $.Values.keep }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
 spec:
   egress:
     - hosts:
@@ -106,6 +114,10 @@ metadata:
   namespace: {{ $namespace }}
   labels:
     release/name: "{{ $.Release.Name }}"
+  {{- if $.Values.keep }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
 spec:
   accessLogging:
   - match:
