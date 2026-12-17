@@ -1,7 +1,8 @@
 # helm.sh/resource-policy: keep em todos os recursos do release (namespaces ja tem sempre).
 # Com true, helm uninstall ou tirar o recurso do values NAO apaga o recurso do cluster.
-# Uso: passar recursos de um release para outro (o novo assume com --take-ownership; o
-# antigo, com keep no deploy anterior, deixa de ter o recurso sem apagar).
+# Uso: passar recursos de um release para outro. Os dois releases com keep: true (o Helm le o
+# keep no objeto do cluster); o novo assume com --take-ownership; o antigo deixa de ter o
+# recurso sem apagar. Passo a passo no README.
 keep: false
 
 namespaces: {}
