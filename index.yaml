@@ -17,40 +17,6 @@ entries:
     urls:
     - https://github.com/paxtecnologia/helm-charts/releases/download/cronjob-generic-0.1.15/cronjob-generic-0.1.15.tgz
     version: 0.1.15
-  - apiVersion: v2
-    appVersion: 0.1.5
-    created: "2026-12-16T22:38:21.976641611Z"
-    dependencies:
-    - name: common
-      repository: https://charts.bitnami.com/bitnami
-      tags:
-      - bitnami-common
-      version: 2.*
-    deprecated: true
-    description: A Helm chart for Kubernetes
-    digest: 2707e50436a081d2e252870604a57f8eecde7fc9d98e182186030f3d36e81f38
-    name: cronjob-generic
-    type: application
-    urls:
-    - https://github.com/paxtecnologia/helm-charts/releases/download/cronjob-generic-0.1.14/cronjob-generic-0.1.14.tgz
-    version: 0.1.14
-  - apiVersion: v2
-    appVersion: 0.1.5
-    created: "2026-12-07T17:23:57.927241088Z"
-    dependencies:
-    - name: common
-      repository: https://charts.bitnami.com/bitnami
-      tags:
-      - bitnami-common
-      version: 2.*
-    deprecated: true
-    description: A Helm chart for Kubernetes
-    digest: 89158dd0ec5c8ca142128c9d2741d5d36cc226f60105025f87c1cb5505cf211c
-    name: cronjob-generic
-    type: application
-    urls:
-    - https://github.com/paxtecnologia/helm-charts/releases/download/cronjob-generic-0.1.13/cronjob-generic-0.1.13.tgz
-    version: 0.1.13
   k8s-cfg-base:
   - apiVersion: v2
     appVersion: 1.0.7
