@@ -6,6 +6,10 @@ kind: Instrumentation
 metadata:
   name: otel-instrumentation
   namespace: {{ $namespace }}
+  {{- if $.Values.keep }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
 spec:
   exporter:
     endpoint: http://{{ $config.defaultEndpoint }}:4317
