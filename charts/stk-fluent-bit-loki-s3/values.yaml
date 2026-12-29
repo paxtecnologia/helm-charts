@@ -4,6 +4,19 @@ namespaceFilter:
   # Lista de namespaces para EXCLUIR logs (vazio = coleta todos os namespaces)
   excludedNamespaces:  ["kube-system", "kube-public"]
 
+# Istio. Off by default: on a cluster without Istio the Sidecar CRD does not exist and the deploy would fail.
+istio:
+  enabled: false
+  # Sidecar of the loki-write pods (templates/istio-sidecar-loki-write.yaml, README).
+  writeSidecar:
+    # Envoy closes idle connections to Loki before Loki does (server.http_server_idle_timeout, 2m by default).
+    inboundIdleTimeout: 110s
+    # Required when enabled: this Sidecar replaces the namespace's default Sidecar for loki-write, so repeat its
+    # egress here. Example: [{hosts: ["./*"]}]
+    egress: []
+    # Repeat the namespace's default Sidecar too. Example: {mode: REGISTRY_ONLY}
+    outboundTrafficPolicy: {}
+
 fluent-bit:
   # Volumes extras para carregar configuração de namespaces
   extraVolumes:
