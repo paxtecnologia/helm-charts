@@ -1,0 +1,35 @@
+{{- if .Values.istio.enabled }}
+{{- /*
+Sidecar of the loki-write pods. Envoy keeps idle connections to Loki open for 1 hour by default, while Loki closes
+them after server.http_server_idle_timeout (2m by default). A request sent on a connection Loki already closed fails
+with 503 UC. inboundConnectionPool makes Envoy close them first. Clients outside the mesh (fluent-bit) reach this
+inbound side directly, so a DestinationRule does not cover them.
+This Sidecar replaces the namespace's default Sidecar for these pods: egress and outboundTrafficPolicy must repeat it.
+*/}}
+{{- $s := .Values.istio.writeSidecar }}
+{{- if not $s.egress }}
+{{- fail "istio.writeSidecar.egress is required: copy the egress of the namespace's default Sidecar" }}
+{{- end }}
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: {{ .Release.Name }}-loki-write
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "stk-fluent-bit-loki-s3.labels" . | nindent 4 }}
+spec:
+  workloadSelector:
+    labels:
+      app.kubernetes.io/name: loki
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: write
+  inboundConnectionPool:
+    http:
+      idleTimeout: {{ required "istio.writeSidecar.inboundIdleTimeout is required" $s.inboundIdleTimeout }}
+  egress:
+    {{- toYaml $s.egress | nindent 4 }}
+  {{- with $s.outboundTrafficPolicy }}
+  outboundTrafficPolicy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

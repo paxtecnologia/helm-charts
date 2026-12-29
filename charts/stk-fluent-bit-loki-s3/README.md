@@ -55,6 +55,30 @@ fluent-bit:
 
 Enquanto o Loki não aceita os logs (fora do ar ou acima do limite de entrada), o fluent-bit guarda os lotes em `/var/log/flb-storage/`, no disco do nó, e tenta de novo a cada 60 segundos no máximo, sem limite de tentativas. A fila sobrevive ao reinício do pod. O teto é `lokiOutput.queueSize`, por nó: quando enche, o lote mais antigo é descartado e conta em `fluentbit_output_dropped_records_total`. Dimensione pelo volume de log do nó e pelo tempo que o Loki pode ficar fora.
 
+### Istio
+
+Desligado por padrão (`istio.enabled: false`): sem o Istio no cluster, o CRD `Sidecar` não existe e o deploy falharia. Com o Istio e os pods do Loki com sidecar, ligue:
+
+```yaml
+istio:
+  enabled: true
+  writeSidecar:
+    inboundIdleTimeout: 110s    # padrão do chart
+    egress:                     # obrigatório: o mesmo do Sidecar default do namespace
+      - hosts: ["./*"]
+    outboundTrafficPolicy:      # também o mesmo do Sidecar default do namespace
+      mode: REGISTRY_ONLY
+```
+
+- **O que cria:** um `Sidecar` (`<release>-loki-write`) só para os pods do `loki-write`, com `inboundConnectionPool.http.idleTimeout`.
+- **Por quê:** o Envoy mantém aberta por 1 hora a conexão parada até o Loki, e o Loki a fecha em 2 minutos (`server.http_server_idle_timeout`). O envio que pega uma conexão já fechada volta 503 com a flag `UC`. Com 110s, o Envoy fecha antes. Se mudar o `http_server_idle_timeout` do Loki, o `inboundIdleTimeout` fica abaixo dele.
+- **Por que no Sidecar:** o fluent-bit, sem sidecar, chega direto na entrada do sidecar do `loki-write`. A DestinationRule só muda a saída de quem chama com sidecar, e não alcança essa entrada.
+- **`egress`:** este Sidecar substitui o Sidecar default do namespace nos pods do `loki-write`. Repita nele o `egress` e o `outboundTrafficPolicy` do default. Sem `egress`, o render falha.
+
+### Atualizando da 0.5 para a 0.6
+
+Nada muda sem `istio.enabled: true`.
+
 ### Atualizando da 0.4 para a 0.5
 
 Nada muda sem as opções novas do `lokiOutput` (`autoKubernetesLabels`, `recordLabels`, `removeKeys` e `extraFilters`). Quem tem `config.filters` ou `config.outputs` copiado no values não recebe essas opções: apague a cópia.
