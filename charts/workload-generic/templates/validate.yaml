@@ -1,15 +1,15 @@
 {{- include "workload-generic.useReleaseName" . }}
 {{- /* Fail instead of silently ignoring what does not exist for the kind chosen */}}
-{{- if not (has .Values.kind (list "Deployment" "StatefulSet" "CronJob")) }}
-{{- fail (printf "kind must be Deployment, StatefulSet or CronJob, got %q" .Values.kind) }}
+{{- if not (has .Values.kind (list "Deployment" "StatefulSet" "CronJob" "Job")) }}
+{{- fail (printf "kind must be Deployment, StatefulSet, CronJob or Job, got %q" .Values.kind) }}
 {{- end }}
-{{- if eq .Values.kind "CronJob" }}
+{{- if has .Values.kind (list "CronJob" "Job") }}
 {{- $deploymentOnly := list }}
 {{- if .Values.ingress.enabled }}{{- $deploymentOnly = append $deploymentOnly "ingress.enabled" }}{{- end }}
 {{- if or .Values.httpRoute.enabled .Values.httpRoute.items }}{{- $deploymentOnly = append $deploymentOnly "httpRoute" }}{{- end }}
 {{- if .Values.autoscaling.enabled }}{{- $deploymentOnly = append $deploymentOnly "autoscaling.enabled" }}{{- end }}
 {{- if $deploymentOnly }}
-{{- fail (printf "kind CronJob: %s (only for kind Deployment or StatefulSet)" (join ", " $deploymentOnly)) }}
+{{- fail (printf "kind %s: %s (only for kind Deployment or StatefulSet)" .Values.kind (join ", " $deploymentOnly)) }}
 {{- end }}
 {{- end }}
 {{- if and (has .Values.kind (list "Deployment" "StatefulSet")) (not .Values.service.enabled) }}
@@ -19,5 +19,23 @@
 {{- if or .Values.httpRoute.enabled .Values.httpRoute.items }}{{- $needService = append $needService "httpRoute" }}{{- end }}
 {{- if $needService }}
 {{- fail (printf "service.enabled false: %s need the Service (turn them off too)" (join ", " $needService)) }}
+{{- end }}
+{{- end }}
+{{- if and (eq .Values.kind "Job") (not .Values.job.replaceRunning) }}
+{{- /* before-hook-creation deletes the previous Job even if it is still running (e.g. after the --timeout of the
+       previous deploy): stop before changing anything. Finished = condition Complete or Failed. lookup returns
+       nothing without a cluster (helm template), so there is no check there. */}}
+{{- $ns := include "common.names.namespace" . }}
+{{- range (lookup "batch/v1" "Job" $ns "").items }}
+{{- $labels := .metadata.labels | default dict }}
+{{- if and (eq (get $labels "app.kubernetes.io/instance") $.Release.Name) (eq (get $labels "app.kubernetes.io/managed-by") "Helm") }}
+{{- $finished := false }}
+{{- range (.status | default dict).conditions }}
+{{- if and (has .type (list "Complete" "Failed")) (eq .status "True") }}{{- $finished = true }}{{- end }}
+{{- end }}
+{{- if not $finished }}
+{{- fail (printf "\n\nJob %s of this release has not finished: this deploy would delete it. Nothing was changed.\nCheck it:   kubectl -n %s get pods -l job-name=%s\n            kubectl -n %s logs job/%s\nTo kill it: kubectl -n %s delete job %s\nJobs that are safe to interrupt: job.replaceRunning: true\n" .metadata.name $ns .metadata.name $ns .metadata.name $ns .metadata.name) }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}

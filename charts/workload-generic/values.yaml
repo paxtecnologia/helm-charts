@@ -3,10 +3,10 @@
 # Declare variables to be passed into your templates.
 
 # What this chart deploys: Deployment (a service), StatefulSet (a service whose pods need a stable name, e.g.
-# servers that replicate among themselves) or CronJob (a scheduled task). The pod (image, env, secrets, volumes,
+# servers that replicate among themselves) CronJob (a scheduled task) or Job (one run per deploy). The pod (image, env, secrets, volumes,
 # scheduling...) is the same for all. Only for Deployment and StatefulSet: Service, ServiceMonitor, Ingress,
 # HTTPRoute, HPA, probes and ports. Only for StatefulSet: the statefulSet block and the headless Service. Only for
-# CronJob: the cronJob block.
+# CronJob: the cronJob block. Only for Job: the job block.
 kind: Deployment
 
 # Only with kind StatefulSet. serviceName is the headless Service <fullname>-headless (clusterIP None,
@@ -43,6 +43,18 @@ cronJob:
   completions: 1
   activeDeadlineSeconds: 100      # maximum duration of a run; null = no limit
   restartPolicy: OnFailure        # OnFailure or Never
+
+# Only with kind Job: one run per deploy (e.g. a database migration). The Job is a Helm hook
+# (post-install, post-upgrade): every helm upgrade deletes the previous Job and runs a new one, and Helm waits for it and
+# shows its logs. Use a --timeout longer than the run. helm rollback does not run it; helm uninstall does not delete it.
+job:
+  # The previous Job of the release has not finished (running or stuck): false = the deploy fails and changes nothing;
+  # true = the deploy goes on and deletes it (the old pod may take a moment to stop).
+  replaceRunning: false
+  backoffLimit: 0                 # retries after a failure; 0 = none
+  activeDeadlineSeconds: null     # maximum duration of the run (the Job is killed after it); null = no limit
+  ttlSecondsAfterFinished: null   # the finished Job (and its pod) is deleted after this; null = keep until the next deploy
+  restartPolicy: Never            # OnFailure or Never
 
 replicaCount: 1
 

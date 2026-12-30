@@ -1,6 +1,6 @@
 apiVersion: v2
 name: workload-generic
-description: Generic workload (Deployment or CronJob) with one pod definition; replaces ms-generic and cron-job
+description: Generic workload (Deployment, StatefulSet, CronJob or Job) with one pod definition; replaces ms-generic and cron-job
 
 # A chart can be either an 'application' or a 'library' chart.
 #
@@ -15,7 +15,7 @@ type: application
 # This is the chart version. This version number should be incremented each time you make changes
 # to the chart and its templates, including the app version.
 # Versions are expected to follow Semantic Versioning (https://semver.org/)
-version: 0.10.0
+version: 0.11.0
 
 # This is the version number of the application being deployed. This version number should be
 # incremented each time you make changes to the application. Versions are not expected to
