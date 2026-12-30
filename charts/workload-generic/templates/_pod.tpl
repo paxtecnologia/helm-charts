@@ -1,7 +1,7 @@
 {{/*
-Pod template (metadata + spec) shared by the Deployment and the CronJob, rendered at the indentation of
+Pod template (metadata + spec) shared by the Deployment, the StatefulSet, the CronJob and the Job, rendered at the indentation of
 Deployment.spec.template (4 spaces); the CronJob adds 4 more with indent.
-Ports, probes and the secretProviderClass checksum only for kind Deployment and StatefulSet; restartPolicy only for kind CronJob.
+Ports, probes and the secretProviderClass checksum only for kind Deployment and StatefulSet; restartPolicy only for kind CronJob and Job.
 */}}
 {{- define "workload-generic.podTemplate" }}
     metadata:
@@ -277,6 +277,8 @@ Ports, probes and the secretProviderClass checksum only for kind Deployment and 
       {{- end }}
       {{- if eq .Values.kind "CronJob" }}
       restartPolicy: {{ .Values.cronJob.restartPolicy }}
+      {{- else if eq .Values.kind "Job" }}
+      restartPolicy: {{ .Values.job.restartPolicy }}
       {{- end }}
 {{- end }}
 

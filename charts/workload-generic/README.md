@@ -1,18 +1,18 @@
 # workload-generic
 
-Chart genérico para uma aplicação: um **Deployment** (serviço), um **StatefulSet** (serviço cujos pods precisam de nome fixo) ou um **CronJob** (tarefa agendada), escolhido por `kind`. O pod é escrito uma vez só (`templates/_pod.tpl`) e vale para os três: imagem, `command`/`args`, env, `envFrom`, `secret`, `configMap`, `injectFile`, `secretProviderClass`, PVC, volumes extras, `initContainers`, sidecars (`containers.planList`), `nodeSelector`, `tolerations`, `affinity`, `hostAliases`, `resources`, `securityContext`, ServiceAccount e `calicoPolicy`.
+Chart genérico para uma aplicação: um **Deployment** (serviço), um **StatefulSet** (serviço cujos pods precisam de nome fixo), um **CronJob** (tarefa agendada) ou um **Job** (uma execução por deploy), escolhido por `kind`. O pod é escrito uma vez só (`templates/_pod.tpl`) e vale para os quatro: imagem, `command`/`args`, env, `envFrom`, `secret`, `configMap`, `injectFile`, `secretProviderClass`, PVC, volumes extras, `initContainers`, sidecars (`containers.planList`), `nodeSelector`, `tolerations`, `affinity`, `hostAliases`, `resources`, `securityContext`, ServiceAccount e `calicoPolicy`.
 
 Substitui o `ms-generic` (o mesmo chart com `kind: Deployment`, values compatíveis) e o `cron-job`.
 
 ## `kind`
 
-| | `Deployment` (padrão) | `StatefulSet` | `CronJob` |
-|---|---|---|---|
-| Só neste kind | `deployment.*` | o bloco `statefulSet` e o Service headless `<release>-headless` | o bloco `cronJob` (`schedule`, `timeZone`, `concurrencyPolicy`, histórico, `ttlSecondsAfterFinished`, `backoffLimit`, `activeDeadlineSeconds`, `restartPolicy`…) |
-| Deployment e StatefulSet | Service, ServiceMonitor, Ingress, HTTPRoute, HPA, probes, `container.port`, `replicaCount` | (igual) | — |
-| `secretProviderClass` | os pods reiniciam quando a classe muda (annotation `checksum/secret-provider-class`) | (igual) | sem checksum: cada execução cria um pod novo, que já lê a versão atual |
+| | `Deployment` (padrão) | `StatefulSet` | `CronJob` | `Job` |
+|---|---|---|---|---|
+| Só neste kind | `deployment.*` | o bloco `statefulSet` e o Service headless `<release>-headless` | o bloco `cronJob` (`schedule`, `timeZone`, `concurrencyPolicy`, histórico, `ttlSecondsAfterFinished`, `backoffLimit`, `activeDeadlineSeconds`, `restartPolicy`…) | o bloco `job` (`backoffLimit`, `activeDeadlineSeconds`, `ttlSecondsAfterFinished`, `restartPolicy`) |
+| Deployment e StatefulSet | Service, ServiceMonitor, Ingress, HTTPRoute, HPA, probes, `container.port`, `replicaCount` | (igual) | — | — |
+| `secretProviderClass` | os pods reiniciam quando a classe muda (annotation `checksum/secret-provider-class`) | (igual) | sem checksum: cada execução cria um pod novo, que já lê a versão atual | (igual ao CronJob) |
 
-O chart falha, em vez de ignorar, quando `kind` não é `Deployment`, `StatefulSet` nem `CronJob`, quando falta `cronJob.schedule` num CronJob, e quando um CronJob liga `ingress`, `httpRoute` ou `autoscaling`. O Service e o ServiceMonitor (ligados por padrão) só não são gerados num CronJob.
+O chart falha, em vez de ignorar, quando `kind` não é `Deployment`, `StatefulSet`, `CronJob` nem `Job`, quando falta `cronJob.schedule` num CronJob, e quando um CronJob ou um Job liga `ingress`, `httpRoute` ou `autoscaling`. O Service e o ServiceMonitor (ligados por padrão) só não são gerados num CronJob nem num Job.
 
 ```yaml
 kind: CronJob
@@ -23,6 +23,27 @@ container:
   command: ["/bin/sh", "-c"]
   args: ["echo run"]
 ```
+
+## Job
+
+Para uma tarefa que roda uma vez por deploy, como a migração de um banco de dados:
+
+```yaml
+kind: Job
+job:
+  activeDeadlineSeconds: null   # padrão: sem limite
+container:
+  command: ["/bin/sh", "-c"]
+  args: ["echo run"]
+```
+
+- **Nome:** `<release>-<revisão>` (ex.: `my-job-3`). O pod de um Job não pode ser alterado; com a revisão no nome, cada `helm upgrade` cria um Job novo, mesmo sem mudança nos values. A tarefa precisa poder rodar de novo sem efeito colateral.
+- **Esperar o resultado:** faça o deploy com `--wait --wait-for-jobs` e um `--timeout` maior que a execução. Só com `--wait`, o Helm não espera o Job terminar. O `--timeout` encerra a espera do Helm, não o Job.
+- **Um deploy por vez:** o Helm apaga o Job da revisão anterior no upgrade, mesmo se ele ainda estiver rodando. Confira se ele terminou antes de um novo deploy.
+- **`helm rollback`** também cria um Job novo, com a imagem da revisão antiga: não desfaz o que a tarefa fez. Pelo mesmo motivo, evite `--rollback-on-failure`.
+- **Sem nova tentativa por padrão** (`backoffLimit: 0`, `restartPolicy: Never`). O Job terminado fica no cluster até o próximo deploy; `ttlSecondsAfterFinished` apaga antes.
+
+Exemplo: `.dev/job/basic.yaml`.
 
 ## StatefulSet
 
@@ -59,7 +80,7 @@ Exemplo completo (com `volumeClaimTemplates`): `.dev/statefulSet/peers.yaml`.
 
 ## Nomes
 
-Os nomes vêm do **release**, não do chart: com o release `edi-x`, o Deployment/CronJob, o Service, a ServiceAccount, o `SecretProviderClass` etc. se chamam `edi-x`, e os labels `app.kubernetes.io/name` e `app` (Kiali) também são `edi-x`. `nameOverride` troca o nome base (recursos `<release>-<nameOverride>`, a não ser que o release já contenha o nome) e `fullnameOverride` troca o nome dos recursos inteiro.
+Os nomes vêm do **release**, não do chart: com o release `edi-x`, o Deployment/CronJob (o Job leva também a revisão: `edi-x-<revisão>`), o Service, a ServiceAccount, o `SecretProviderClass` etc. se chamam `edi-x`, e os labels `app.kubernetes.io/name` e `app` (Kiali) também são `edi-x`. `nameOverride` troca o nome base (recursos `<release>-<nameOverride>`, a não ser que o release já contenha o nome) e `fullnameOverride` troca o nome dos recursos inteiro.
 
 ## Recursos (`resources`)
 
@@ -215,7 +236,7 @@ Mais exemplos (vários PVs, um PVC dinâmico e `mounts` juntos): [`.dev/persiste
 
 ## Como testar para desenvolver
 
-Cada arquivo de `.dev` é um caso; renderize um por vez (os de `.dev/cronJob` usam `kind: CronJob`):
+Cada arquivo de `.dev` é um caso; renderize um por vez (os de `.dev/cronJob` usam `kind: CronJob` e os de `.dev/job`, `kind: Job`):
 
 ```shell
 for f in $(find .dev -type f -name '*.yaml'); do

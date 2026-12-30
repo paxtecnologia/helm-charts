@@ -1,0 +1,13 @@
+# kind Job: one run per deploy. The Job name ends with the revision of the release (<fullname>-<revision>), so each
+# helm upgrade creates a new Job. Deploy with --wait --wait-for-jobs and a --timeout longer than the run.
+kind: Job
+job:
+  activeDeadlineSeconds: 3600
+container:
+  command: ["/bin/sh", "-c"]
+  args: ["echo run && date"]
+env:
+  enabled: true
+  data:
+    - name: MODE
+      value: migration
