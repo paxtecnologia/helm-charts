@@ -8,7 +8,7 @@ Substitui o `ms-generic` (o mesmo chart com `kind: Deployment`, values compatív
 
 | | `Deployment` (padrão) | `StatefulSet` | `CronJob` | `Job` |
 |---|---|---|---|---|
-| Só neste kind | `deployment.*` | o bloco `statefulSet` e o Service headless `<release>-headless` | o bloco `cronJob` (`schedule`, `timeZone`, `concurrencyPolicy`, histórico, `ttlSecondsAfterFinished`, `backoffLimit`, `activeDeadlineSeconds`, `restartPolicy`…) | o bloco `job` (`backoffLimit`, `activeDeadlineSeconds`, `ttlSecondsAfterFinished`, `restartPolicy`) |
+| Só neste kind | `deployment.*` | o bloco `statefulSet` e o Service headless `<release>-headless` | o bloco `cronJob` (`schedule`, `timeZone`, `concurrencyPolicy`, histórico, `ttlSecondsAfterFinished`, `backoffLimit`, `activeDeadlineSeconds`, `restartPolicy`…) | o bloco `job` (`replaceRunning`, `backoffLimit`, `activeDeadlineSeconds`, `ttlSecondsAfterFinished`, `restartPolicy`) |
 | Deployment e StatefulSet | Service, ServiceMonitor, Ingress, HTTPRoute, HPA, probes, `container.port`, `replicaCount` | (igual) | — | — |
 | `secretProviderClass` | os pods reiniciam quando a classe muda (annotation `checksum/secret-provider-class`) | (igual) | sem checksum: cada execução cria um pod novo, que já lê a versão atual | (igual ao CronJob) |
 
@@ -37,13 +37,44 @@ container:
   args: ["echo run"]
 ```
 
-- **Nome:** `<release>-<revisão>` (ex.: `my-job-3`). O pod de um Job não pode ser alterado; com a revisão no nome, cada `helm upgrade` cria um Job novo, mesmo sem mudança nos values. A tarefa precisa poder rodar de novo sem efeito colateral.
-- **Esperar o resultado:** faça o deploy com `--wait --wait-for-jobs` e um `--timeout` maior que a execução. Só com `--wait`, o Helm não espera o Job terminar. O `--timeout` encerra a espera do Helm, não o Job.
-- **Um deploy por vez:** o Helm apaga o Job da revisão anterior no upgrade, mesmo se ele ainda estiver rodando. Confira se ele terminou antes de um novo deploy.
-- **`helm rollback`** também cria um Job novo, com a imagem da revisão antiga: não desfaz o que a tarefa fez. Pelo mesmo motivo, evite `--rollback-on-failure`.
+- **Quando roda:** o Job é um hook do Helm (`post-install`, `post-upgrade`), criado depois dos outros recursos do release. Cada `helm upgrade` apaga o Job anterior e roda de novo, mesmo sem mudança nos values: a tarefa precisa poder repetir sem efeito colateral.
+- **Resultado e logs:** o Helm sempre espera o Job (sem `--wait-for-jobs`), falha se ele falhar e, no Helm 4, mostra os logs quando ele termina. Use um `--timeout` maior que a execução: ele encerra a espera do Helm, não o Job.
+- **Um Job por vez:** se o Job anterior do release ainda não terminou, o deploy falha sem mudar nada ([abaixo](#job-anterior-ainda-rodando-jobreplacerunning)).
+- **`helm rollback`** não roda o Job nem desfaz o que ele fez. **`helm uninstall`** não apaga o Job: use `kubectl delete job`.
+- **`--no-hooks`** pula o Job.
 - **Sem nova tentativa por padrão** (`backoffLimit: 0`, `restartPolicy: Never`). O Job terminado fica no cluster até o próximo deploy; `ttlSecondsAfterFinished` apaga antes.
 
 Exemplo: `.dev/job/basic.yaml`.
+
+### Job anterior ainda rodando (`job.replaceRunning`)
+
+No upgrade, o Helm apaga o Job anterior, mesmo rodando. Por isso o chart procura antes, no namespace, um Job do release que ainda não terminou (sem a condição `Complete` nem `Failed`):
+
+| Job anterior | `replaceRunning: false` (padrão) | `replaceRunning: true` |
+|---|---|---|
+| Não existe, `Complete` ou `Failed` | faz o deploy | faz o deploy |
+| Rodando ou travado | **o deploy falha e nada muda** | faz o deploy e apaga o Job anterior |
+
+A conferência usa `lookup`: quem faz o deploy precisa poder listar Jobs no namespace, e o `helm template` sem cluster não confere nada. Enquanto o Helm ainda espera o primeiro deploy, ele mesmo recusa um segundo no mesmo release, com qualquer valor.
+
+**Migração de banco (`false`).** O Job `my-migration` passa do `--timeout`: o Helm desiste, mas o Job continua. Um novo deploy para com o nome do Job e os comandos para conferir e apagar, em vez de matar a migração no meio.
+
+**Tarefa que pode ser interrompida (`true`).** Ex.: refazer um cache do zero. O Helm apaga o Job anterior e cria o novo; os pods podem rodar juntos por um momento (o antigo tem até 30 s para encerrar). Só use se a tarefa aceitar isso.
+
+```yaml
+kind: Job
+job:
+  replaceRunning: true
+```
+
+**Job travado.** Com uma tag de imagem que não existe, o pod fica em `ImagePullBackOff`: o container nunca começou, então nunca falhou, e o `backoffLimit` não vale. O Job segue sem terminar e barra o próximo deploy até ser apagado (`kubectl -n <namespace> delete job <job>`). Antes de apagar, veja o pod:
+
+| Pod | O que significa | Apagar? |
+|---|---|---|
+| `ImagePullBackOff`, `Pending`, `ContainerCreating` | o container da tarefa não começou | sim |
+| `Running` | pode estar trabalhando ou esperando (ex.: um lock no banco) | só depois de ver os logs e o banco |
+
+Para não depender disso, `job.activeDeadlineSeconds` marca o Job como `Failed` depois do prazo e libera o próximo deploy. Ele também mata um Job que está trabalhando: evite em migração de banco.
 
 ## StatefulSet
 
@@ -80,7 +111,7 @@ Exemplo completo (com `volumeClaimTemplates`): `.dev/statefulSet/peers.yaml`.
 
 ## Nomes
 
-Os nomes vêm do **release**, não do chart: com o release `edi-x`, o Deployment/CronJob (o Job leva também a revisão: `edi-x-<revisão>`), o Service, a ServiceAccount, o `SecretProviderClass` etc. se chamam `edi-x`, e os labels `app.kubernetes.io/name` e `app` (Kiali) também são `edi-x`. `nameOverride` troca o nome base (recursos `<release>-<nameOverride>`, a não ser que o release já contenha o nome) e `fullnameOverride` troca o nome dos recursos inteiro.
+Os nomes vêm do **release**, não do chart: com o release `edi-x`, o Deployment/CronJob/Job, o Service, a ServiceAccount, o `SecretProviderClass` etc. se chamam `edi-x`, e os labels `app.kubernetes.io/name` e `app` (Kiali) também são `edi-x`. `nameOverride` troca o nome base (recursos `<release>-<nameOverride>`, a não ser que o release já contenha o nome) e `fullnameOverride` troca o nome dos recursos inteiro.
 
 ## Recursos (`resources`)
 

@@ -21,3 +21,21 @@
 {{- fail (printf "service.enabled false: %s need the Service (turn them off too)" (join ", " $needService)) }}
 {{- end }}
 {{- end }}
+{{- if and (eq .Values.kind "Job") (not .Values.job.replaceRunning) }}
+{{- /* before-hook-creation deletes the previous Job even if it is still running (e.g. after the --timeout of the
+       previous deploy): stop before changing anything. Finished = condition Complete or Failed. lookup returns
+       nothing without a cluster (helm template), so there is no check there. */}}
+{{- $ns := include "common.names.namespace" . }}
+{{- range (lookup "batch/v1" "Job" $ns "").items }}
+{{- $labels := .metadata.labels | default dict }}
+{{- if and (eq (get $labels "app.kubernetes.io/instance") $.Release.Name) (eq (get $labels "app.kubernetes.io/managed-by") "Helm") }}
+{{- $finished := false }}
+{{- range (.status | default dict).conditions }}
+{{- if and (has .type (list "Complete" "Failed")) (eq .status "True") }}{{- $finished = true }}{{- end }}
+{{- end }}
+{{- if not $finished }}
+{{- fail (printf "\n\nJob %s of this release has not finished: this deploy would delete it. Nothing was changed.\nCheck it:   kubectl -n %s get pods -l job-name=%s\n            kubectl -n %s logs job/%s\nTo kill it: kubectl -n %s delete job %s\nJobs that are safe to interrupt: job.replaceRunning: true\n" .metadata.name $ns .metadata.name $ns .metadata.name $ns .metadata.name) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

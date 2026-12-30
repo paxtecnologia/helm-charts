@@ -1,11 +1,12 @@
 {{- include "workload-generic.useReleaseName" . }}
 {{- if eq .Values.kind "Job" }}
-{{- /* The pod template of a Job is immutable: the revision in the name makes each upgrade create a new Job (one run per
-       deploy) and Helm deletes the one of the previous revision. Truncated so that name and revision fit in 63. */}}
+{{- /* Hook: runs after the other resources of the release are applied, and Helm always waits for it and shows its logs.
+       before-hook-creation deletes the previous Job (the pod template of a Job is immutable), including the one of a
+       failed or timed out deploy, which Helm would leave running if the Job were a normal resource of the release. */}}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ printf "%s-%d" (include "common.names.fullname" $ | trunc 52 | trimSuffix "-") .Release.Revision }}
+  name: {{ template "common.names.fullname" $ }}
   namespace: {{ template "common.names.namespace" $ }}
   labels: {{- include "common.labels.standard" $ | nindent 4 }}
     {{- include "workload-generic.labels.AppVersion" $ | nindent 4 }}
@@ -13,9 +14,13 @@ metadata:
     {{- if .Values.commonLabels }}
     {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
     {{- end }}
-  {{- if .Values.commonAnnotations }}
-  annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
-  {{- end }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+    helm.sh/hook-output-log-policy: hook-succeeded,hook-failed
+    {{- with .Values.commonAnnotations }}
+    {{- include "common.tplvalues.render" ( dict "value" . "context" $ ) | nindent 4 }}
+    {{- end }}
 spec:
   {{- if not (kindIs "invalid" .Values.job.ttlSecondsAfterFinished) }}
   ttlSecondsAfterFinished: {{ .Values.job.ttlSecondsAfterFinished }}
